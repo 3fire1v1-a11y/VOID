@@ -1,4 +1,4 @@
-"""Build the VOID Fabric client mod with JDK 21 and a local game installation."""
+"""Build the Helium Textures Fabric client mod with JDK 21 and a local game installation."""
 from pathlib import Path
 import json, os, subprocess, tempfile, zipfile, urllib.request
 os.chdir(Path(__file__).resolve().parent)
@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory(dir="build") as tmp:
     dist=base/"dist"
     remap(classes,dist,"named","intermediary",named)
     version=json.loads(Path("meta/fabric.mod.json").read_bytes())["version"]
-    jar=Path(f"build/VOID-{version}-fabric-1.21.11.jar")
+    jar=Path(f"build/Helium-Textures-{version}-fabric-1.21.11.jar")
     with zipfile.ZipFile(jar,"w",zipfile.ZIP_DEFLATED) as z:
         for folder in [dist,Path("meta")]:
             for f in sorted(folder.rglob("*")):

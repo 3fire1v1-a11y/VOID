@@ -1,7 +1,7 @@
 acacia_boat item/acacia_boat
 acacia_button block/acacia_planks
 acacia_chest_boat item/acacia_chest_boat
-acacia_door item/acacia_door
+acacia_door block/acacia_door_bottom item/acacia_door
 acacia_fence block/acacia_planks
 acacia_fence_gate block/acacia_planks
 acacia_hanging_sign item/acacia_hanging_sign
@@ -42,11 +42,11 @@ azalea block/azalea_side block/azalea_plant block/azalea_top
 azalea_leaves block/azalea_leaves
 azure_bluet block/azure_bluet
 baked_potato item/baked_potato
-bamboo item/bamboo
+bamboo block/bamboo_stalk item/bamboo
 bamboo_block block/bamboo_block block/bamboo_block_top
 bamboo_button block/bamboo_planks
 bamboo_chest_raft item/bamboo_chest_raft
-bamboo_door item/bamboo_door
+bamboo_door block/bamboo_door_bottom item/bamboo_door
 bamboo_fence block/bamboo_fence
 bamboo_fence_gate block/bamboo_fence_gate block/bamboo_fence_gate_particle
 bamboo_hanging_sign item/bamboo_hanging_sign
@@ -79,7 +79,7 @@ big_dripleaf block/big_dripleaf_side block/big_dripleaf_top block/big_dripleaf_s
 birch_boat item/birch_boat
 birch_button block/birch_planks
 birch_chest_boat item/birch_chest_boat
-birch_door item/birch_door
+birch_door block/birch_door_bottom item/birch_door
 birch_fence block/birch_planks
 birch_fence_gate block/birch_planks
 birch_hanging_sign item/birch_hanging_sign
@@ -97,7 +97,7 @@ birch_wood block/birch_log
 black_banner entity/banner_base
 black_bed entity/bed/black
 black_bundle item/black_bundle item/black_bundle_open_back item/black_bundle_open_front
-black_candle item/black_candle block/black_candle
+black_candle block/black_candle item/black_candle
 black_carpet block/black_wool
 black_concrete block/black_concrete
 black_concrete_powder block/black_concrete_powder
@@ -121,7 +121,7 @@ blaze_spawn_egg item/blaze_spawn_egg
 blue_banner entity/banner_base
 blue_bed entity/bed/blue
 blue_bundle item/blue_bundle item/blue_bundle_open_back item/blue_bundle_open_front
-blue_candle item/blue_candle block/blue_candle
+blue_candle block/blue_candle item/blue_candle
 blue_carpet block/blue_wool
 blue_concrete block/blue_concrete
 blue_concrete_powder block/blue_concrete_powder
@@ -153,7 +153,7 @@ bread item/bread
 breeze_rod item/breeze_rod
 breeze_spawn_egg item/breeze_spawn_egg
 brewer_pottery_sherd item/brewer_pottery_sherd
-brewing_stand item/brewing_stand block/brewing_stand
+brewing_stand block/brewing_stand item/brewing_stand
 brick item/brick
 brick_slab block/bricks
 brick_stairs block/bricks
@@ -162,7 +162,7 @@ bricks block/bricks
 brown_banner entity/banner_base
 brown_bed entity/bed/brown
 brown_bundle item/brown_bundle item/brown_bundle_open_back item/brown_bundle_open_front
-brown_candle item/brown_candle block/brown_candle
+brown_candle block/brown_candle item/brown_candle
 brown_carpet block/brown_wool
 brown_concrete block/brown_concrete
 brown_concrete_powder block/brown_concrete_powder
@@ -193,8 +193,8 @@ calcite block/calcite
 calibrated_sculk_sensor block/calibrated_sculk_sensor_amethyst block/calibrated_sculk_sensor_input_side block/calibrated_sculk_sensor_top block/sculk_sensor_bottom block/sculk_sensor_side block/sculk_sensor_tendril_inactive
 camel_husk_spawn_egg item/camel_husk_spawn_egg
 camel_spawn_egg item/camel_spawn_egg
-campfire item/campfire
-candle item/candle block/candle
+campfire block/campfire_fire item/campfire
+candle block/candle item/candle
 carrot item/carrot
 carrot_on_a_stick item/carrot_on_a_stick
 cartography_table block/cartography_table_side3 block/cartography_table_side1 block/cartography_table_top block/cartography_table_side2 block/dark_oak_planks
@@ -211,7 +211,7 @@ charcoal item/charcoal
 cherry_boat item/cherry_boat
 cherry_button block/cherry_planks
 cherry_chest_boat item/cherry_chest_boat
-cherry_door item/cherry_door
+cherry_door block/cherry_door_bottom item/cherry_door
 cherry_fence block/cherry_planks
 cherry_fence_gate block/cherry_planks
 cherry_hanging_sign item/cherry_hanging_sign
@@ -287,10 +287,10 @@ copper_bars block/copper_bars
 copper_block block/copper_block
 copper_boots item/copper_boots
 copper_bulb block/copper_bulb
-copper_chain item/copper_chain block/copper_chain
+copper_chain block/copper_chain item/copper_chain
 copper_chest entity/chest/copper
 copper_chestplate item/copper_chestplate
-copper_door item/copper_door
+copper_door block/copper_door_bottom item/copper_door
 copper_golem_spawn_egg item/copper_golem_spawn_egg
 copper_golem_statue entity/copper_golem/copper_golem
 copper_grate block/copper_grate
@@ -298,7 +298,7 @@ copper_helmet item/copper_helmet
 copper_hoe item/copper_hoe
 copper_horse_armor item/copper_horse_armor
 copper_ingot item/copper_ingot
-copper_lantern item/copper_lantern block/copper_lantern
+copper_lantern block/copper_lantern item/copper_lantern
 copper_leggings item/copper_leggings
 copper_nautilus_armor item/copper_nautilus_armor
 copper_nugget item/copper_nugget
@@ -324,7 +324,7 @@ creeper_banner_pattern item/creeper_banner_pattern
 creeper_head entity/creeper/creeper
 creeper_spawn_egg item/creeper_spawn_egg
 crimson_button block/crimson_planks
-crimson_door item/crimson_door
+crimson_door block/crimson_door_bottom item/crimson_door
 crimson_fence block/crimson_planks
 crimson_fence_gate block/crimson_planks
 crimson_fungus block/crimson_fungus
@@ -352,7 +352,7 @@ cut_sandstone_slab block/sandstone_top block/cut_sandstone
 cyan_banner entity/banner_base
 cyan_bed entity/bed/cyan
 cyan_bundle item/cyan_bundle item/cyan_bundle_open_back item/cyan_bundle_open_front
-cyan_candle item/cyan_candle block/cyan_candle
+cyan_candle block/cyan_candle item/cyan_candle
 cyan_carpet block/cyan_wool
 cyan_concrete block/cyan_concrete
 cyan_concrete_powder block/cyan_concrete_powder
@@ -370,7 +370,7 @@ danger_pottery_sherd item/danger_pottery_sherd
 dark_oak_boat item/dark_oak_boat
 dark_oak_button block/dark_oak_planks
 dark_oak_chest_boat item/dark_oak_chest_boat
-dark_oak_door item/dark_oak_door
+dark_oak_door block/dark_oak_door_bottom item/dark_oak_door
 dark_oak_fence block/dark_oak_planks
 dark_oak_fence_gate block/dark_oak_planks
 dark_oak_hanging_sign item/dark_oak_hanging_sign
@@ -491,12 +491,12 @@ exposed_chiseled_copper block/exposed_chiseled_copper
 exposed_copper block/exposed_copper
 exposed_copper_bars block/exposed_copper_bars
 exposed_copper_bulb block/exposed_copper_bulb
-exposed_copper_chain item/exposed_copper_chain block/exposed_copper_chain
+exposed_copper_chain block/exposed_copper_chain item/exposed_copper_chain
 exposed_copper_chest entity/chest/copper_exposed
-exposed_copper_door item/exposed_copper_door
+exposed_copper_door block/exposed_copper_door_bottom item/exposed_copper_door
 exposed_copper_golem_statue entity/copper_golem/exposed_copper_golem
 exposed_copper_grate block/exposed_copper_grate
-exposed_copper_lantern item/exposed_copper_lantern block/exposed_copper_lantern
+exposed_copper_lantern block/exposed_copper_lantern item/exposed_copper_lantern
 exposed_copper_trapdoor block/exposed_copper_trapdoor
 exposed_cut_copper block/exposed_cut_copper
 exposed_cut_copper_slab block/exposed_cut_copper
@@ -513,7 +513,7 @@ fire_charge item/fire_charge
 fire_coral block/fire_coral
 fire_coral_block block/fire_coral_block
 fire_coral_fan block/fire_coral_fan
-firefly_bush item/firefly_bush block/firefly_bush
+firefly_bush block/firefly_bush item/firefly_bush
 firework_rocket item/firework_rocket
 firework_star item/firework_star item/firework_star_overlay
 fishing_rod item/fishing_rod item/fishing_rod_cast
@@ -524,7 +524,7 @@ flow_armor_trim_smithing_template item/flow_armor_trim_smithing_template
 flow_banner_pattern item/flow_banner_pattern
 flow_pottery_sherd item/flow_pottery_sherd
 flower_banner_pattern item/flower_banner_pattern
-flower_pot item/flower_pot block/flower_pot
+flower_pot block/flower_pot item/flower_pot
 flowering_azalea block/flowering_azalea_side block/flowering_azalea_top block/azalea_plant
 flowering_azalea_leaves block/flowering_azalea_leaves
 fox_spawn_egg item/fox_spawn_egg
@@ -577,7 +577,7 @@ gravel block/gravel
 gray_banner entity/banner_base
 gray_bed entity/bed/gray
 gray_bundle item/gray_bundle item/gray_bundle_open_back item/gray_bundle_open_front
-gray_candle item/gray_candle block/gray_candle
+gray_candle block/gray_candle item/gray_candle
 gray_carpet block/gray_wool
 gray_concrete block/gray_concrete
 gray_concrete_powder block/gray_concrete_powder
@@ -592,7 +592,7 @@ gray_wool block/gray_wool
 green_banner entity/banner_base
 green_bed entity/bed/green
 green_bundle item/green_bundle item/green_bundle_open_back item/green_bundle_open_front
-green_candle item/green_candle block/green_candle
+green_candle block/green_candle item/green_candle
 green_carpet block/green_wool
 green_concrete block/green_concrete
 green_concrete_powder block/green_concrete_powder
@@ -644,9 +644,9 @@ iron_axe item/iron_axe
 iron_bars block/iron_bars
 iron_block block/iron_block
 iron_boots item/iron_boots
-iron_chain item/iron_chain block/iron_chain
+iron_chain block/iron_chain item/iron_chain
 iron_chestplate item/iron_chestplate
-iron_door item/iron_door
+iron_door block/iron_door_bottom item/iron_door
 iron_golem_spawn_egg item/iron_golem_spawn_egg
 iron_helmet item/iron_helmet
 iron_hoe item/iron_hoe
@@ -668,7 +668,7 @@ jukebox block/jukebox_side block/jukebox_top
 jungle_boat item/jungle_boat
 jungle_button block/jungle_planks
 jungle_chest_boat item/jungle_chest_boat
-jungle_door item/jungle_door
+jungle_door block/jungle_door_bottom item/jungle_door
 jungle_fence block/jungle_planks
 jungle_fence_gate block/jungle_planks
 jungle_hanging_sign item/jungle_hanging_sign
@@ -686,7 +686,7 @@ jungle_wood block/jungle_log
 kelp item/kelp block/kelp
 knowledge_book item/knowledge_book
 ladder block/ladder
-lantern item/lantern block/lantern
+lantern block/lantern item/lantern
 lapis_block block/lapis_block
 lapis_lazuli item/lapis_lazuli
 lapis_ore block/lapis_ore
@@ -694,7 +694,7 @@ large_amethyst_bud block/large_amethyst_bud
 large_fern block/large_fern_top
 lava_bucket item/lava_bucket
 lead item/lead
-leaf_litter item/leaf_litter block/leaf_litter
+leaf_litter block/leaf_litter item/leaf_litter
 leather item/leather
 leather_boots item/leather_boots item/leather_boots_overlay
 leather_chestplate item/leather_chestplate item/leather_chestplate_overlay
@@ -707,7 +707,7 @@ light item/light item/light_00 item/light_01 item/light_02 item/light_03 item/li
 light_blue_banner entity/banner_base
 light_blue_bed entity/bed/light_blue
 light_blue_bundle item/light_blue_bundle item/light_blue_bundle_open_back item/light_blue_bundle_open_front
-light_blue_candle item/light_blue_candle block/light_blue_candle
+light_blue_candle block/light_blue_candle item/light_blue_candle
 light_blue_carpet block/light_blue_wool
 light_blue_concrete block/light_blue_concrete
 light_blue_concrete_powder block/light_blue_concrete_powder
@@ -722,7 +722,7 @@ light_blue_wool block/light_blue_wool
 light_gray_banner entity/banner_base
 light_gray_bed entity/bed/light_gray
 light_gray_bundle item/light_gray_bundle item/light_gray_bundle_open_back item/light_gray_bundle_open_front
-light_gray_candle item/light_gray_candle block/light_gray_candle
+light_gray_candle block/light_gray_candle item/light_gray_candle
 light_gray_carpet block/light_gray_wool
 light_gray_concrete block/light_gray_concrete
 light_gray_concrete_powder block/light_gray_concrete_powder
@@ -742,7 +742,7 @@ lily_pad block/lily_pad
 lime_banner entity/banner_base
 lime_bed entity/bed/lime
 lime_bundle item/lime_bundle item/lime_bundle_open_back item/lime_bundle_open_front
-lime_candle item/lime_candle block/lime_candle
+lime_candle block/lime_candle item/lime_candle
 lime_carpet block/lime_wool
 lime_concrete block/lime_concrete
 lime_concrete_powder block/lime_concrete_powder
@@ -762,7 +762,7 @@ mace item/mace
 magenta_banner entity/banner_base
 magenta_bed entity/bed/magenta
 magenta_bundle item/magenta_bundle item/magenta_bundle_open_back item/magenta_bundle_open_front
-magenta_candle item/magenta_candle block/magenta_candle
+magenta_candle block/magenta_candle item/magenta_candle
 magenta_carpet block/magenta_wool
 magenta_concrete block/magenta_concrete
 magenta_concrete_powder block/magenta_concrete_powder
@@ -780,7 +780,7 @@ magma_cube_spawn_egg item/magma_cube_spawn_egg
 mangrove_boat item/mangrove_boat
 mangrove_button block/mangrove_planks
 mangrove_chest_boat item/mangrove_chest_boat
-mangrove_door item/mangrove_door
+mangrove_door block/mangrove_door_bottom item/mangrove_door
 mangrove_fence block/mangrove_planks
 mangrove_fence_gate block/mangrove_planks
 mangrove_hanging_sign item/mangrove_hanging_sign
@@ -885,7 +885,7 @@ note_block block/note_block
 oak_boat item/oak_boat
 oak_button block/oak_planks
 oak_chest_boat item/oak_chest_boat
-oak_door item/oak_door
+oak_door block/oak_door_bottom item/oak_door
 oak_fence block/oak_planks
 oak_fence_gate block/oak_planks
 oak_hanging_sign item/oak_hanging_sign
@@ -910,7 +910,7 @@ open_eyeblossom block/open_eyeblossom block/open_eyeblossom_emissive
 orange_banner entity/banner_base
 orange_bed entity/bed/orange
 orange_bundle item/orange_bundle item/orange_bundle_open_back item/orange_bundle_open_front
-orange_candle item/orange_candle block/orange_candle
+orange_candle block/orange_candle item/orange_candle
 orange_carpet block/orange_wool
 orange_concrete block/orange_concrete
 orange_concrete_powder block/orange_concrete_powder
@@ -928,12 +928,12 @@ oxidized_chiseled_copper block/oxidized_chiseled_copper
 oxidized_copper block/oxidized_copper
 oxidized_copper_bars block/oxidized_copper_bars
 oxidized_copper_bulb block/oxidized_copper_bulb
-oxidized_copper_chain item/oxidized_copper_chain block/oxidized_copper_chain
+oxidized_copper_chain block/oxidized_copper_chain item/oxidized_copper_chain
 oxidized_copper_chest entity/chest/copper_oxidized
-oxidized_copper_door item/oxidized_copper_door
+oxidized_copper_door block/oxidized_copper_door_bottom item/oxidized_copper_door
 oxidized_copper_golem_statue entity/copper_golem/oxidized_copper_golem
 oxidized_copper_grate block/oxidized_copper_grate
-oxidized_copper_lantern item/oxidized_copper_lantern block/oxidized_copper_lantern
+oxidized_copper_lantern block/oxidized_copper_lantern item/oxidized_copper_lantern
 oxidized_copper_trapdoor block/oxidized_copper_trapdoor
 oxidized_cut_copper block/oxidized_cut_copper
 oxidized_cut_copper_slab block/oxidized_cut_copper
@@ -948,7 +948,7 @@ pale_moss_carpet block/pale_moss_carpet
 pale_oak_boat item/pale_oak_boat
 pale_oak_button block/pale_oak_planks
 pale_oak_chest_boat item/pale_oak_chest_boat
-pale_oak_door item/pale_oak_door
+pale_oak_door block/pale_oak_door_bottom item/pale_oak_door
 pale_oak_fence block/pale_oak_planks
 pale_oak_fence_gate block/pale_oak_planks
 pale_oak_hanging_sign item/pale_oak_hanging_sign
@@ -981,14 +981,14 @@ pillager_spawn_egg item/pillager_spawn_egg
 pink_banner entity/banner_base
 pink_bed entity/bed/pink
 pink_bundle item/pink_bundle item/pink_bundle_open_back item/pink_bundle_open_front
-pink_candle item/pink_candle block/pink_candle
+pink_candle block/pink_candle item/pink_candle
 pink_carpet block/pink_wool
 pink_concrete block/pink_concrete
 pink_concrete_powder block/pink_concrete_powder
 pink_dye item/pink_dye
 pink_glazed_terracotta block/pink_glazed_terracotta
 pink_harness item/pink_harness
-pink_petals item/pink_petals block/pink_petals
+pink_petals block/pink_petals item/pink_petals
 pink_shulker_box block/pink_shulker_box entity/shulker/shulker_pink
 pink_stained_glass block/pink_stained_glass
 pink_stained_glass_pane block/pink_stained_glass
@@ -1001,7 +1001,7 @@ pitcher_pod item/pitcher_pod
 player_head entity/player/wide/steve
 plenty_pottery_sherd item/plenty_pottery_sherd
 podzol block/podzol_side block/podzol_top block/dirt
-pointed_dripstone item/pointed_dripstone
+pointed_dripstone block/pointed_dripstone_up_tip item/pointed_dripstone
 poisonous_potato item/poisonous_potato
 polar_bear_spawn_egg item/polar_bear_spawn_egg
 polished_andesite block/polished_andesite
@@ -1058,7 +1058,7 @@ pumpkin_seeds item/pumpkin_seeds
 purple_banner entity/banner_base
 purple_bed entity/bed/purple
 purple_bundle item/purple_bundle item/purple_bundle_open_back item/purple_bundle_open_front
-purple_candle item/purple_candle block/purple_candle
+purple_candle block/purple_candle item/purple_candle
 purple_carpet block/purple_wool
 purple_concrete block/purple_concrete
 purple_concrete_powder block/purple_concrete_powder
@@ -1098,7 +1098,7 @@ recovery_compass item/recovery_compass_16 item/recovery_compass_17 item/recovery
 red_banner entity/banner_base
 red_bed entity/bed/red
 red_bundle item/red_bundle item/red_bundle_open_back item/red_bundle_open_front
-red_candle item/red_candle block/red_candle
+red_candle block/red_candle item/red_candle
 red_carpet block/red_wool
 red_concrete block/red_concrete
 red_concrete_powder block/red_concrete_powder
@@ -1160,7 +1160,7 @@ sculk_shrieker block/sculk_shrieker_side block/sculk_shrieker_bottom block/sculk
 sculk_vein block/sculk_vein
 sea_lantern block/sea_lantern
 sea_pickle item/sea_pickle block/sea_pickle
-seagrass item/seagrass block/seagrass
+seagrass block/seagrass item/seagrass
 sentry_armor_trim_smithing_template item/sentry_armor_trim_smithing_template
 shaper_armor_trim_smithing_template item/shaper_armor_trim_smithing_template
 sheaf_pottery_sherd item/sheaf_pottery_sherd
@@ -1208,8 +1208,8 @@ snow block/snow
 snow_block block/snow
 snow_golem_spawn_egg item/snow_golem_spawn_egg
 snowball item/snowball
-soul_campfire item/soul_campfire
-soul_lantern item/soul_lantern block/soul_lantern
+soul_campfire block/soul_campfire_fire item/soul_campfire
+soul_lantern block/soul_lantern item/soul_lantern
 soul_sand block/soul_sand
 soul_soil block/soul_soil
 soul_torch block/soul_torch
@@ -1224,7 +1224,7 @@ spore_blossom block/spore_blossom block/spore_blossom_base
 spruce_boat item/spruce_boat
 spruce_button block/spruce_planks
 spruce_chest_boat item/spruce_chest_boat
-spruce_door item/spruce_door
+spruce_door block/spruce_door_bottom item/spruce_door
 spruce_fence block/spruce_planks
 spruce_fence_gate block/spruce_planks
 spruce_hanging_sign item/spruce_hanging_sign
@@ -1347,7 +1347,7 @@ wandering_trader_spawn_egg item/wandering_trader_spawn_egg
 ward_armor_trim_smithing_template item/ward_armor_trim_smithing_template
 warden_spawn_egg item/warden_spawn_egg
 warped_button block/warped_planks
-warped_door item/warped_door
+warped_door block/warped_door_bottom item/warped_door
 warped_fence block/warped_planks
 warped_fence_gate block/warped_planks
 warped_fungus block/warped_fungus
@@ -1370,12 +1370,12 @@ waxed_chiseled_copper block/chiseled_copper
 waxed_copper_bars block/copper_bars
 waxed_copper_block block/copper_block
 waxed_copper_bulb block/copper_bulb
-waxed_copper_chain item/copper_chain
+waxed_copper_chain block/copper_chain item/copper_chain
 waxed_copper_chest entity/chest/copper
-waxed_copper_door item/copper_door
+waxed_copper_door block/copper_door_bottom item/copper_door
 waxed_copper_golem_statue entity/copper_golem/copper_golem
 waxed_copper_grate block/copper_grate
-waxed_copper_lantern item/copper_lantern
+waxed_copper_lantern block/copper_lantern item/copper_lantern
 waxed_copper_trapdoor block/copper_trapdoor
 waxed_cut_copper block/cut_copper
 waxed_cut_copper_slab block/cut_copper
@@ -1384,12 +1384,12 @@ waxed_exposed_chiseled_copper block/exposed_chiseled_copper
 waxed_exposed_copper block/exposed_copper
 waxed_exposed_copper_bars block/exposed_copper_bars
 waxed_exposed_copper_bulb block/exposed_copper_bulb
-waxed_exposed_copper_chain item/exposed_copper_chain
+waxed_exposed_copper_chain block/exposed_copper_chain item/exposed_copper_chain
 waxed_exposed_copper_chest entity/chest/copper_exposed
-waxed_exposed_copper_door item/exposed_copper_door
+waxed_exposed_copper_door block/exposed_copper_door_bottom item/exposed_copper_door
 waxed_exposed_copper_golem_statue entity/copper_golem/exposed_copper_golem
 waxed_exposed_copper_grate block/exposed_copper_grate
-waxed_exposed_copper_lantern item/exposed_copper_lantern
+waxed_exposed_copper_lantern block/exposed_copper_lantern item/exposed_copper_lantern
 waxed_exposed_copper_trapdoor block/exposed_copper_trapdoor
 waxed_exposed_cut_copper block/exposed_cut_copper
 waxed_exposed_cut_copper_slab block/exposed_cut_copper
@@ -1400,12 +1400,12 @@ waxed_oxidized_chiseled_copper block/oxidized_chiseled_copper
 waxed_oxidized_copper block/oxidized_copper
 waxed_oxidized_copper_bars block/oxidized_copper_bars
 waxed_oxidized_copper_bulb block/oxidized_copper_bulb
-waxed_oxidized_copper_chain item/oxidized_copper_chain
+waxed_oxidized_copper_chain block/oxidized_copper_chain item/oxidized_copper_chain
 waxed_oxidized_copper_chest entity/chest/copper_oxidized
-waxed_oxidized_copper_door item/oxidized_copper_door
+waxed_oxidized_copper_door block/oxidized_copper_door_bottom item/oxidized_copper_door
 waxed_oxidized_copper_golem_statue entity/copper_golem/oxidized_copper_golem
 waxed_oxidized_copper_grate block/oxidized_copper_grate
-waxed_oxidized_copper_lantern item/oxidized_copper_lantern
+waxed_oxidized_copper_lantern block/oxidized_copper_lantern item/oxidized_copper_lantern
 waxed_oxidized_copper_trapdoor block/oxidized_copper_trapdoor
 waxed_oxidized_cut_copper block/oxidized_cut_copper
 waxed_oxidized_cut_copper_slab block/oxidized_cut_copper
@@ -1415,12 +1415,12 @@ waxed_weathered_chiseled_copper block/weathered_chiseled_copper
 waxed_weathered_copper block/weathered_copper
 waxed_weathered_copper_bars block/weathered_copper_bars
 waxed_weathered_copper_bulb block/weathered_copper_bulb
-waxed_weathered_copper_chain item/weathered_copper_chain
+waxed_weathered_copper_chain block/weathered_copper_chain item/weathered_copper_chain
 waxed_weathered_copper_chest entity/chest/copper_weathered
-waxed_weathered_copper_door item/weathered_copper_door
+waxed_weathered_copper_door block/weathered_copper_door_bottom item/weathered_copper_door
 waxed_weathered_copper_golem_statue entity/copper_golem/weathered_copper_golem
 waxed_weathered_copper_grate block/weathered_copper_grate
-waxed_weathered_copper_lantern item/weathered_copper_lantern
+waxed_weathered_copper_lantern block/weathered_copper_lantern item/weathered_copper_lantern
 waxed_weathered_copper_trapdoor block/weathered_copper_trapdoor
 waxed_weathered_cut_copper block/weathered_cut_copper
 waxed_weathered_cut_copper_slab block/weathered_cut_copper
@@ -1431,12 +1431,12 @@ weathered_chiseled_copper block/weathered_chiseled_copper
 weathered_copper block/weathered_copper
 weathered_copper_bars block/weathered_copper_bars
 weathered_copper_bulb block/weathered_copper_bulb
-weathered_copper_chain item/weathered_copper_chain block/weathered_copper_chain
+weathered_copper_chain block/weathered_copper_chain item/weathered_copper_chain
 weathered_copper_chest entity/chest/copper_weathered
-weathered_copper_door item/weathered_copper_door
+weathered_copper_door block/weathered_copper_door_bottom item/weathered_copper_door
 weathered_copper_golem_statue entity/copper_golem/weathered_copper_golem
 weathered_copper_grate block/weathered_copper_grate
-weathered_copper_lantern item/weathered_copper_lantern block/weathered_copper_lantern
+weathered_copper_lantern block/weathered_copper_lantern item/weathered_copper_lantern
 weathered_copper_trapdoor block/weathered_copper_trapdoor
 weathered_cut_copper block/weathered_cut_copper
 weathered_cut_copper_slab block/weathered_cut_copper
@@ -1449,7 +1449,7 @@ wheat_seeds item/wheat_seeds
 white_banner entity/banner_base
 white_bed entity/bed/white
 white_bundle item/white_bundle item/white_bundle_open_back item/white_bundle_open_front
-white_candle item/white_candle block/white_candle
+white_candle block/white_candle item/white_candle
 white_carpet block/white_wool
 white_concrete block/white_concrete
 white_concrete_powder block/white_concrete_powder
@@ -1463,7 +1463,7 @@ white_terracotta block/white_terracotta
 white_tulip block/white_tulip
 white_wool block/white_wool
 wild_armor_trim_smithing_template item/wild_armor_trim_smithing_template
-wildflowers item/wildflowers block/wildflowers
+wildflowers block/wildflowers item/wildflowers
 wind_charge item/wind_charge
 witch_spawn_egg item/witch_spawn_egg
 wither_rose block/wither_rose
@@ -1483,7 +1483,7 @@ written_book item/written_book
 yellow_banner entity/banner_base
 yellow_bed entity/bed/yellow
 yellow_bundle item/yellow_bundle item/yellow_bundle_open_back item/yellow_bundle_open_front
-yellow_candle item/yellow_candle block/yellow_candle
+yellow_candle block/yellow_candle item/yellow_candle
 yellow_carpet block/yellow_wool
 yellow_concrete block/yellow_concrete
 yellow_concrete_powder block/yellow_concrete_powder

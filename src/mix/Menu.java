@@ -57,7 +57,7 @@ public final class Menu extends Screen {
  public boolean shouldPause(){return false;}
  private void error(Exception e){status="Error: "+Objects.toString(e.getMessage(),"Check log");e.printStackTrace();}
  private void preview(){
-  try{sampleSky();if(columns)return;sword=lib.preview(mat,0,lib.art);spear=lib.preview(mat,2,lib.art);if(spear==null)spear=lib.preview(mat,1,lib.art);if(sword==null)sword=activeTexture(0);if(spear==null)spear=activeTexture(2);}
+  try{sword=lib.preview(mat,0,lib.art);spear=lib.preview(mat,2,lib.art);if(spear==null)spear=lib.preview(mat,1,lib.art);if(sword==null)sword=activeTexture(0);if(spear==null)spear=activeTexture(2);}
   catch(Exception e){error(e);}
  }
  private void apply(){apply(false);}
@@ -100,28 +100,24 @@ public final class Menu extends Screen {
    SkyExport.halfK=Boolean.parseBoolean(p.getProperty("sky512","false"));
    brush=Math.clamp(Integer.parseInt(p.getProperty("brush","1")),1,32);
    round=Boolean.parseBoolean(p.getProperty("round","false"));grid=Boolean.parseBoolean(p.getProperty("grid","true"));
-   columns=Boolean.parseBoolean(p.getProperty("classic6","false"));
    controls=Integer.parseInt(p.getProperty("buttons",""+controls));
    surface=Integer.parseInt(p.getProperty("base",""+surface));
    letters=Integer.parseInt(p.getProperty("text",""+letters));
    if(surface==0xff0e0e15)surface=0xff0e0e10;
    if(controls==0xff22232e)controls=0xff1b1b20;
    if(accent==0xffa999ff)accent=0xffededef;
-   resolution=Math.clamp(Integer.parseInt(p.getProperty("quality","0")),0,2);
-   for(int i=0;i<3;i++){
-    cx[i]=Math.clamp(Integer.parseInt(p.getProperty("x"+i,""+cx[i])),0,660);
-    cy[i]=Math.clamp(Integer.parseInt(p.getProperty("row"+i,"172")),157,247);
-    folded[i]=Boolean.parseBoolean(p.getProperty("fold"+i,"false"));
-   }
+   greeting=Boolean.parseBoolean(p.getProperty("greeting","true"));
+   clock=Boolean.parseBoolean(p.getProperty("clock","true"));
+   lastSky=p.getProperty("lastSky","");
    speed=Float.parseFloat(p.getProperty("speed","0.22"));chroma=Boolean.parseBoolean(p.getProperty("chroma"));
   }catch(Exception e){hot=297;}
  }
  private void saveSettings(){
   try{Files.createDirectories(prefs().getParent());try(var out=Files.newOutputStream(prefs())){
-   Properties p=new Properties();p.setProperty("tabs",Arrays.toString(SECTIONS));p.setProperty("key",""+hot);p.setProperty("accent",""+accent);p.setProperty("speed",""+speed);p.setProperty("chroma",""+chroma);p.setProperty("classic6",""+columns);
+   Properties p=new Properties();p.setProperty("tabs",Arrays.toString(SECTIONS));p.setProperty("key",""+hot);p.setProperty("accent",""+accent);p.setProperty("speed",""+speed);p.setProperty("chroma",""+chroma);
 
-   p.setProperty("base",""+surface);p.setProperty("buttons",""+controls);p.setProperty("text",""+letters);p.setProperty("quality",""+resolution);
-   for(int i=0;i<3;i++){p.setProperty("x"+i,""+cx[i]);p.setProperty("row"+i,""+cy[i]);p.setProperty("fold"+i,""+folded[i]);}
+   p.setProperty("base",""+surface);p.setProperty("buttons",""+controls);p.setProperty("text",""+letters);
+   p.setProperty("greeting",""+greeting);p.setProperty("clock",""+clock);p.setProperty("lastSky",lastSky);
    p.setProperty("hideTextureSidebar",""+autoHide);p.setProperty("smooth",""+smooth);p.setProperty("sky512",""+SkyExport.halfK);
    p.setProperty("brush",""+brush);p.setProperty("grid",""+grid);p.setProperty("round",""+round);p.setProperty("modes",String.join(",",modeStars));p.store(out,"Helium Textures");
   }}catch(Exception e){error(e);}
@@ -152,7 +148,6 @@ public final class Menu extends Screen {
   if(focus!=0||binding){focus=0;binding=false;return;}
   if(selected>=0){selected=-1;status="";if(fromWeapons){fromWeapons=false;browse();}return;}
   if(page!=0&&page!=6){nav(6);return;}
-  if(page==0&&columns&&modeGrid){modeGrid=false;status="";return;}
   if(page==0){nav(6);return;}
   if(dirty)parkDrawing();
   client.setScreen(parent);
@@ -251,29 +246,6 @@ public final class Menu extends Screen {
   box(a+(on?29:7),b+6,18,18,18,0x35000000);
   box(a+(on?29:7),b+5,18,18,18,on?contrast(ac):TEXT);
  }
- private void miniSky(int x,int y,int w,int h){
-  var old=g.getClip();
-  g.clip(new java.awt.geom.RoundRectangle2D.Float(x,y,w,h,18,18));
-  if(panorama!=null){
-   g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-   int wide=Math.max(w,Math.round((float)panorama.getWidth()*h/panorama.getHeight()));
-   g.drawImage(panorama,x-(wide-w)/2,y,wide,h,null);
-  }else{
-   var orig=g.getTransform();g.translate(x,y);g.scale(w/268.,h/144.);
-   g.setPaint(new LinearGradientPaint(0,0,0,144,new float[]{0f,.46f,.74f,1},new Color[]{new Color(0x10132d),new Color(0x464581),new Color(0xca879e),new Color(0xfee8b7)}));g.fillRect(0,0,268,144);
-   Random rand=new Random(402);
-   for(int l=0;l<75;l++){int r=rand.nextInt(6)==0?2:1;box(rand.nextInt(268),rand.nextInt(78),r,r,2,0xb5ffffff);}
-   g.setPaint(new RadialGradientPaint(190,44,55,new float[]{0f,.33f,1f},new Color[]{new Color(0xc8fff5dc,true),new Color(0x47fce4fa,true),new Color(0x00fff7ee,true)}));g.fillOval(135,-11,110,110);
-   box(173,27,34,34,34,0xfffff3d9);
-   for(int j=0;j<4;j++){
-    var poly=new java.awt.Polygon();poly.addPoint(0,144);
-    for(int q=0;q<=268;q+=2)poly.addPoint(q,(int)(85+14*j+13*Math.sin(.032*q+j*.82)+5*Math.cos(.091*q+j)+2*rand.nextGaussian()));
-    poly.addPoint(268,144);g.setColor(new Color(new int[]{0x63517d,0x433962,0x252844,0x12162d}[j]));g.fillPolygon(poly);
-   }
-   g.setTransform(orig);
-  }
-  g.setClip(old);
- }
  private BufferedImage activeTexture(int t){
   var id=net.minecraft.util.Identifier.of("minecraft","textures/item/"+Library.key(mat,t));
   try(var stream=client.getResourceManager().open(id)){return Library.decode(stream.readNBytes(8388608));}catch(Exception ignored){return null;}
@@ -303,7 +275,7 @@ public final class Menu extends Screen {
  private void drawUi(){
   spin.clear();
   hits.clear();
-  int h=HEIGHT[resolution],w=h*16/9;
+  int h=2160,w=h*16/9;
   if(screen==null||screen.getHeight()!=h)screen=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
   g=screen.createGraphics();g.scale(w/960.,h/660.);
   g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
@@ -321,7 +293,6 @@ public final class Menu extends Screen {
   if(page==6&&lib!=null&&pending==null){landing();ghost();g.dispose();return;}
   if(page==3&&lib!=null&&pending==null){library();ghost();g.dispose();return;}
 
-  if(dashboard()){dashboardUi(phase);ghost();g.dispose();return;}
   if(pending!=null){frame(310,261,340,78,22);symbol(332,289,14,ac);text(status,371,308,17,TEXT,false,265);g.dispose();return;}
   if(page==1&&selected<0&&canvas!=null)studio();else workbench();ghost();g.dispose();
  }
@@ -453,7 +424,7 @@ public final class Menu extends Screen {
  private long scrollTime;
  private void glide(long now){
   double dt=Math.clamp((now-scrollTime)*1e-9,.001,.05);scrollTime=now;
-  double f=1-Math.exp(-dt*17);
+  double f=1-Math.exp(-dt*21);
   if(page==1&&studioModel)refresh|=studioScroll.step(f);
   if(selected>=0)refresh|=choicesScroll.step(f);
   else if(page==3){
@@ -501,7 +472,7 @@ public final class Menu extends Screen {
  }
  // Center the narrower lists and settings using the same offset for drawing and input.
  private int inset(){
-  return pending==null&&!dashboard()&&(selected>=0||page==0||page==2||page==4||page==5)?105:0;
+  return pending==null&&(selected>=0||page==0||page==2||page==4||page==5)?105:0;
  }
  private void navigation(){
   int origin=inset();
@@ -522,8 +493,7 @@ public final class Menu extends Screen {
    centered(TAB_NAME[id],a+w/2,-25,13,active?BG:hover?TEXT:DIM,active);
    a+=w;
   }
-  if(Updates.status.startsWith("Restart")&&page!=2)
-   pill(Updates.status,origin+816,-47,141,34,false,()->nav(2));
+  if(page==6)pill("Fetch update",824,-49,132,38,false,Updates::manual);
   if(moving&&carry==1){
    int pos=tabSlot(),left=origin+154;
    for(int i=0;i<pos;i++)left+=TAB_WIDTH[ids[i]];
@@ -532,7 +502,13 @@ public final class Menu extends Screen {
   }
   clipTop=0;
  }
+ private static boolean greeting=true,clock=true;
+ private long welcomeStart;
+ private final Welcome welcome=new Welcome();
  private void landing(){
+
+  if(!Updates.status.equals("Manual updates"))text(Updates.status,796,20,13,DIM,false,161);
+
   Runnable[] links={()->go(0),()->browseMode(0,null),()->go(5),()->nav(1),()->{go(0);openList(2);},()->nav(2)};
   int badge=tint(BG,TEXT,.058f);
   box(320,121,320,66,66,badge);rim(320,121,320,66,66,tint(BG,TEXT,.14f));
@@ -547,7 +523,7 @@ public final class Menu extends Screen {
   pill("Browse textures",275,378,152,42,true,links[1]);
   pill("Pixel studio",437,378,124,42,false,links[3]);
   pill("Custom skies",571,378,130,42,false,links[4]);
-  centered("Scroll to explore   ↓",480,585,13,DIM,false);
+  centered("V"+Updates.version()+"    ·    Scroll to explore   ↓",480,585,13,DIM,false);
   box(192,469,576,77,24,tint(BG,TEXT,.028f));rim(192,469,576,77,24,LINE);
   String[] labels={"Resource packs","Saved textures","Favorite modes","Queued changes"};
   int[] counts={lib.sources.size(),lib.saved.size(),modeStars.size(),MixDraft.picks.size()};
@@ -572,19 +548,10 @@ public final class Menu extends Screen {
    text(focus==5?packQuery+"|":packQuery.isEmpty()?prompt:packQuery,a+46,46,15,focus==5?TEXT:DIM,false,381);
    if(focus!=5&&packQuery.isEmpty())text("Ctrl+K",822,46,13,DIM,true,60);else if(!packQuery.isEmpty())symbol(851,28,6,DIM);
   }
-  if(page==2&&selected<0){
-   box(414,6,516,68,24,CARD);rim(414,6,516,68,24,LINE);
-   text("Updates",431,32,16,TEXT,true,83);
-   text("v"+Updates.version(),510,32,13,DIM,false,88);
-   text(Updates.status,431,56,13,DIM,false,177);
-   text("Auto-update",617,45,14,TEXT,true,98);
-   toggleSwitch(714,27,Updates.enabled,Updates::toggle);
-   pill("Check now",783,21,130,38,true,Updates::manual);
-  }
   if(selected>=0)quiet("",6,894,20,47,false,this::close);
   box(231,82,702,1,0,LINE);
   if(lib==null){text(status,239,160,17,DIM,false,680);return;}
-  if(selected>=0)list();
+  if(selected==2)skyBrowser();else if(selected>=0)list();
   else if(page==0||page==5&&!favoritePacks)home();
   else if(page==1)editor();
   else if(page==2)preferences();
@@ -597,14 +564,7 @@ public final class Menu extends Screen {
      SkyExport.halfK=!SkyExport.halfK;saveSettings();if(lib.get(2)!=null)apply();
     });
     text(status,405,578,14,DIM,false,510);
-   }else if(page==2){
-    t("Auto-hide sidebar",477,577,16,TEXT);
-    toggleSwitch(629,555,autoHide,()->{autoHide=!autoHide;saveSettings();});
-    t("Smooth dragging",242,577,16,TEXT);toggleSwitch(395,555,smooth,()->{smooth=!smooth;saveSettings();});
    }else text(status,239,578,15,DIM,false,692);
-   if(page==2&&selected<0)button(extra?"Other profiles on":"Other profiles off",725,553,205,38,extra,()->{
-    try{Path f=lib.config.resolve("profiles.enabled");if(extra) Files.deleteIfExists(f);else Files.writeString(f,"enabled");restrict=null;motionOnly=false;shapes.clear();cache.clear();scan();}catch(IOException e){error(e);}
-   });
   }
  }
  private static final Set<String> modeStars=new HashSet<>();
@@ -808,6 +768,49 @@ public final class Menu extends Screen {
   for(int i=0;i<l.size();i++)if((i==0?"Use active packs":l.get(i).title()).toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT)))matches.add(i);
   return matches;
  }
+ private static String lastSky="";
+ private final SkyView skyView=new SkyView();
+ private int skyIndex;
+ private void skyBrowser(){
+  var skies=lib.choices.get(2);
+  if(skyIndex<=0||skyIndex>=skies.size()){
+   skyIndex=lib.pick[2]>0?lib.pick[2]:1;
+   if(lib.pick[2]==0)for(int i=1;i<skies.size();i++)if(skies.get(i).path.toString().equals(lastSky))skyIndex=i;
+  }
+  boolean on=lib.get(2)!=null;
+  button("ON",704,20,80,40,on,()->useSky(true));
+  button("OFF",788,20,80,40,!on,()->useSky(false));
+  var matches=filtered();matches.remove(Integer.valueOf(0));
+  hit(239,102,254,43,()->focus=1);box(239,102,254,43,16,CARD);symbol(249,111,13,DIM);
+  text(focus==1?query+"|":query.isEmpty()?"Search skies":query,282,130,15,TEXT,false,166);
+  if(!query.isEmpty())quiet("",6,449,102,42,false,()->{query="";choicesScroll.reset();});
+  choicesScroll.limit(matches.size()*55-375);
+  viewport(158,533);
+  for(int i=choicesScroll.pos()/55;i<matches.size();i++){
+   int id=matches.get(i),b=158+i*55-choicesScroll.pos();if(b>=533)break;
+   boolean over=hit(239,b,253,49,()->{skyIndex=id;status="";});
+   box(239,b,253,49,16,skyIndex==id?tint(BG,TEXT,.15f):over?LINE:CARD);
+   text(skies.get(id).title(),253,b+30,14,skyIndex==id?TEXT:DIM,true,200);
+   if(lib.pick[2]==id)symbol(458,b+13,7,ac);
+  }
+  endViewport(choicesScroll,498);
+  if(matches.isEmpty())text("No matching skies",246,200,15,DIM,false,240);
+  var source=skies.size()>1?skies.get(skyIndex):null;
+  skyView.select(source);
+  box(511,102,420,430,22,CARD);rim(511,102,420,430,22,LINE);
+  text(skyView.message(),535,259,15,DIM,false,375);
+  text(source==null?"No sky packs found":source.title(),529,439,18,TEXT,true,384);
+  text(on?"Active   /   "+lib.get(2).title():"Custom skies off",529,474,14,DIM,false,224);
+  button(on&&lib.pick[2]==skyIndex?"In use":"Use sky",774,454,137,42,true,()->useSky(true));
+ }
+ private void useSky(boolean on){
+  if(on&&lib.choices.get(2).size()<=1){status="No sky packs found.";return;}
+  int value=on?skyIndex:0;
+  if(lib.pick[2]==value)return;
+  int old=lib.pick[2];lib.pick[2]=value;apply();
+  if(status.startsWith("Error")){lib.pick[2]=old;return;}
+  lastSky=lib.choices.get(2).get(skyIndex).path.toString();saveSettings();
+ }
  private void list(){
   var matches=filtered();choicesScroll.limit(matches.size()*62-7-371);
   hit(239,102,559,45,()->focus=1);box(239,102,559,45,14,CARD);rim(239,102,559,45,14,focus==1?ac:LINE);
@@ -855,19 +858,22 @@ public final class Menu extends Screen {
  };
  private void tile(String key,BufferedImage image,int x,int y,int size,int top,int bottom){
   if(UiAssets.gui(key))fit(image,x,y,size,size);
-  else spin.add(null,key,image,null,x,y,size,top,bottom);
+  else spin.add(model(null,key,image,null),key,image,null,x,y,size,top,bottom);
  }
  private final Map<String,PreviewMesh> shapes=new HashMap<>();
  private PreviewMesh.Bound model(Creative.Entry entry,String key,BufferedImage image,Catalog.Choice choice){
   if(Flames.is(key))return null;
-  if(creative==null||image==null||!(key.startsWith(Catalog.ROOT+"entity/")||key.startsWith(Catalog.BLOCK)))return null;
+  if(creative==null||image==null)return null;
   if(entry==null){
    var owners=creative.shared.get(Variants.root(key));
    entry=creative.byId.get(owners!=null&&owners.size()==1?owners.iterator().next():Faces.name(key));
   }
   if(entry==null)return null;
   var stack=entry.stack();
-  var mesh=shapes.computeIfAbsent(entry.id(),id->PreviewMesh.capture(stack));
+  boolean layered=PreviewMesh.layered(entry.id());
+  if(!layered&&!key.endsWith("/item/trident.png")&&!key.startsWith(Catalog.ROOT+"entity/")&&!key.startsWith(Catalog.BLOCK))return null;
+  String modelId=layered?entry.id()+"|"+entry.name():entry.id();
+  var mesh=shapes.computeIfAbsent(modelId,id->PreviewMesh.capture(stack));
   String primary=choice==null?key:Variants.available(key,choice,lib);
   return mesh.bind(part->{
    if(part.equals(primary))return image;
@@ -1603,9 +1609,9 @@ public final class Menu extends Screen {
   text("/   "+Catalog.title(artKey),176,42,16,DIM,false,140);
   boolean confirm=resetUntil>System.currentTimeMillis();
   boolean hoverReset=hit(325,17,152,36,this::resetApplied);
-  int warn=contrast(BG)==0xff09090c?0xffa43d12:0xffffb480;
-  box(325,17,152,36,36,confirm?warn:tint(BG,warn,hoverReset?.24f:.12f));
-  rim(325,17,152,36,36,warn);
+  int warn=TEXT;
+  box(325,17,152,36,36,confirm?TEXT:hoverReset?tint(BTN,TEXT,.10f):BTN);
+  rim(325,17,152,36,36,hoverReset?TEXT:LINE);
   symbol(335,23,8,confirm?BG:warn);
   centered(confirm?"Confirm reset":"Reset texture",412,40,14,confirm?BG:warn,true);
   button("Paint",487,17,75,36,!studioModel,()->setModel(false));
@@ -2003,11 +2009,11 @@ public final class Menu extends Screen {
   hit(780,121,125,70,()->copyHex(color()));box(780,121,125,70,12,color());rim(780,121,125,70,12,LINE);
   button(focus==3?"#"+input+"|":String.format("#%06X",color()&0xffffff),777,204,131,45,false,()->{focus=3;input="";status="Type six hex digits, then Enter.";});
   box(239,288,692,113,18,CARD);rim(239,288,692,113,18,LINE);
-  text("Render quality",258,323,18,TEXT,true,262);
-  for(int i=0;i<3;i++){int j=i;button(QUALITY[i],258+103*i,343,96,39,resolution==i,()->quality(j));}
-  text("Layout",593,323,18,TEXT,true,168);
-  button("Grid",592,343,153,39,!columns,()->layout(0));
-  button("ClickGUI",754,343,155,39,columns,()->layout(1));
+  t("Typed greeting",258,326,16,TEXT);toggleSwitch(480,304,greeting,()->{greeting=!greeting;welcomeStart=System.nanoTime();saveSettings();});
+  t("Date and time",608,326,16,TEXT);toggleSwitch(850,304,clock,()->{clock=!clock;saveSettings();});
+  box(255,344,654,1,0,LINE);
+  t("Smooth dragging",258,380,16,TEXT);toggleSwitch(480,358,smooth,()->{smooth=!smooth;saveSettings();});
+  t("Auto-hide sidebar",608,380,16,TEXT);toggleSwitch(850,358,autoHide,()->{autoHide=!autoHide;saveSettings();});
   box(239,414,692,119,18,CARD);rim(239,414,692,119,18,LINE);
   t("Chroma wave",258,450,17,TEXT);toggleSwitch(404,429,chroma,()->{chroma=!chroma;saveSettings();});
   t(String.format(Locale.ROOT,"%.2f Hz",speed),480,450,16,DIM);bar(559,440,345,(speed-.05f)/.95f,2);
@@ -2021,34 +2027,10 @@ public final class Menu extends Screen {
   button(binding?"Press a key":name,368,479,159,42,binding,()->{binding=true;status="Press a letter, number or function key. Esc cancels.";});
  }
 
- private static boolean columns=false;
- private static int resolution=0,surface=0xff0e0e10,controls=0xff1b1b20,letters=0xfff0efed;
- private static final String[] QUALITY={"1080p","1440p","4K"};
- private static final int[] HEIGHT={1080,1440,2160};
- private static int[] cx={10,330,650},cy={172,172,172};
- private static boolean[] folded=new boolean[3];
- private final int[] order={0,1,2};
- private final int[] recent={1,1,1};
- private int drag=-1,ox,oy,originX,originY,colorSlot;
- private BufferedImage panorama;
- private Library.Source sample;
+ private static int surface=0xff0e0e10,controls=0xff1b1b20,letters=0xfff0efed;
+ private int colorSlot;
  private static int tint(int a,int b,float f){
   int c=0xff000000;for(int s=0;s<24;s+=8)c|=Math.round(((a>>>s)&255)*(1-f)+((b>>>s)&255)*f)<<s;return c;
- }
- private void sampleSky(){
-  if(lib==null)return;
-  var s=lib.get(2);if(sample==s)return;sample=s;panorama=null;
-  if(s==null)return;
-  String key=s.sky[0]==null?s.sky[1]:s.sky[0];if(key==null)return;
-  try(var stream=new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(s.read(key)))){
-   var reader=ImageIO.getImageReadersByFormatName("png").next();
-   try{
-    reader.setInput(stream);int dim=reader.getWidth(0)/3;var param=reader.getDefaultReadParam();
-    param.setSourceRegion(new Rectangle(dim,dim+dim/6,dim,dim*2/5));
-    int skip=Math.max(1,dim/800);param.setSourceSubsampling(skip,skip,0,0);
-    panorama=reader.read(0,param);
-   }finally{reader.dispose();}
-  }catch(Exception ignored){}
  }
  private void setColor(int value){
   switch(colorSlot){
@@ -2059,98 +2041,14 @@ public final class Menu extends Screen {
   }
  }
  private int color(){return new int[]{accent,surface,controls,letters}[colorSlot];}
- private boolean dashboard(){return columns&&!modeGrid&&page==0&&selected<0&&lib!=null&&pending==null;}
- private void quality(int id){resolution=id;saveSettings();status="";}
- private boolean modeGrid;
- private void layout(int style){
-  columns=style==1;modeGrid=false;nav(0);saveSettings();status="";
- }
-
-
  private void openList(int k){
-  fromWeapons=false;focus=0;selected=k;query="";choicesScroll.reset();status="Search or scroll. Select a pack to use it.";
- }
- private void enable(int k){
-  if(lib.get(k)!=null){recent[k]=lib.pick[k];lib.pick[k]=0;}
-  else if(lib.choices.get(k).size()>1)lib.pick[k]=Math.min(recent[k],lib.choices.get(k).size()-1);
-  else {status="No sky pack found in resourcepacks.";return;}
-  chosen(k);
+  skyIndex=0;fromWeapons=false;focus=0;selected=k;query="";choicesScroll.reset();status="Select a pack to preview it. Use sky applies it.";
  }
  private void resetMix(){
   if(System.currentTimeMillis()>deadline)taps=0;
   deadline=System.currentTimeMillis()+3500;
   if(++taps==3){packChanged=true;MixDraft.picks.clear();shapes.clear();cache.clear();Arrays.fill(lib.pick,0);lib.art=false;taps=0;preview();status="Apply to reset. Art stays saved.";}else status="Click Reset three times to clear.";
  }
- private void dashboardUi(float phase){
-  frame(10,76,940,74,22);
-  box(11,77,136,72,21,BG);box(120,77,27,72,0,BG);
-  text("Game modes",26,120,18,TEXT,true,135);
-  text(status,166,119,15,DIM,false,440);
-  quiet(taps>0?"Reset "+taps+"/3":"Reset",8,622,92,124,false,this::resetMix);
-  button(MixDraft.picks.isEmpty()?"Apply mix":"Save ("+MixDraft.picks.size()+")",750,90,135,46,true,this::saveMix);
-  quiet("",6,891,92,49,false,this::close);
-  int base=hits.size();
-  for(int k:order){
-   int start=hits.size();
-   int a=cx[k],b=cy[k],h=folded[k]?57:338;
-   int hue=chroma?Color.HSBtoRGB(phase+k*.13f,.48f,1):ac;
-   frame(a,b,300,h,11);
-   box(a+1,b+54,298,2,0,hue);
-   boolean over=mx>=a&&mx<a+300&&my>=b&&my<b+57;
-   if(drag==k||over)rim(a,b,300,h,21,tint(BG,hue,.7f));
-   text(new String[]{"Workspace","Sky & packs","Appearance"}[k],a+21,b+36,20,TEXT,true,222);
-   symbol(a+257,b+17,folded[k]?12:11,over?TEXT:DIM);
-   if(!folded[k]){
-
-    if(k==0){
-     String[] titles={"Textures","Game modes","Favorites","Pixel studio","Custom skies","Saved textures"};
-     Runnable[] actions={this::browse,()->{modeGrid=true;nav(0);},()->go(5),()->nav(1),()->openList(2),()->browseMode(2,null)};
-     for(int i=0;i<titles.length;i++){
-      int y=b+63+i*44;
-      boolean hover=hit(a+7,y,286,42,actions[i]);
-      if(hover)box(a+7,y,286,42,5,tint(BG,hue,.16f));
-      text(titles[i],a+22,y+27,17,hover?hue:TEXT,false,230);symbol(a+251,y+8,10,hover?hue:DIM);
-     }
-    }else if(k==1){
-     var sky=lib.get(2);
-     text("Custom sky",a+19,b+98,18,TEXT,true,193);
-     toggleSwitch(a+223,b+78,sky!=null,()->enable(2));
-     boolean hover=hit(a+17,b+121,266,196,()->openList(2));
-     miniSky(a+17,b+121,266,196);
-     gradient(a+17,b+208,266,109,18,0x00060913,0xf1050810);
-     rim(a+17,b+121,266,196,18,hover?ac:0x3cffffff);
-     text(sky==null?"Choose sky pack":sky.title().replaceFirst(" [0-9]+([.][0-9]+){2,}$",""),a+31,b+291,17,0xffffffff,true,205);
-     symbol(a+244,b+273,10,0xffffffff);
-    }else{
-     text("Resolution",a+20,b+87,16,TEXT,false,135);
-     text(HEIGHT[resolution]*16/9+" × "+HEIGHT[resolution],a+177,b+87,13,DIM,false,112);
-     box(a+17,b+99,266,42,13,tint(BG,0xff000000,.46f));rim(a+17,b+99,266,42,13,LINE);
-     for(int i=0;i<3;i++){
-      int j=i,xx=a+21+87*i;
-      boolean hover=hit(xx,b+102,84,36,()->quality(j));
-      if(resolution==i||hover)box(xx,b+102,84,36,10,resolution==i?tint(BG,ac,.2f):CARD);
-      text(QUALITY[i],xx+(i==2?32:19),b+126,15,resolution==i?ac:TEXT,true,65);
-     }
-     text("Chroma wave",a+20,b+211,17,TEXT,false,187);toggleSwitch(a+223,b+191,chroma,()->{chroma=!chroma;saveSettings();});
-     hit(a+18,b+221,265,46,()->nav(2));
-     text("Menu color",a+20,b+251,16,TEXT,false,150);
-     box(a+183,b+229,92,32,14,ac);text(String.format("#%06X",ac&0xffffff),a+194,b+251,14,contrast(ac),true,77);
-     action("Colors & settings",2,a+17,b+275,266,43,false,()->nav(2));
-    }
-   }
-   hit(a,b,300,h,()->{});
-   Collections.rotate(hits.subList(base,hits.size()),hits.size()-start);
-  }
- }
-
-
- private void panelHeader(int k,int button){
-  if(button==1||mx>=cx[k]+242){folded[k]=!folded[k];if(!folded[k])cy[k]=Math.min(247,cy[k]);saveSettings();return;}
-  if(button!=0)return;
-  drag=k;originX=cx[k];originY=cy[k];ox=mx-cx[k];oy=my-cy[k];
-  for(int i=0;i<2;i++)if(order[i]==k){order[i]=order[i+1];order[i+1]=k;}
- }
-
  public boolean keyPressed(KeyInput key){
   if(carry!=0){if(key.key()==256)cancelCarry();return true;}
   int k=key.key();
@@ -2160,7 +2058,7 @@ public final class Menu extends Screen {
   }
   if(!binding&&(key.modifiers()&2)!=0&&(k==70||k==75)&&pending==null&&lib!=null){
    if(selected>=0)focus=1;
-   else if(page==0||page>=4){if(page==6)go(0);if(page==0){reviewing=false;modeGrid=columns;}focus=5;}
+   else if(page==0||page>=4){if(page==6)go(0);if(page==0){reviewing=false;}focus=5;}
    else {if(page!=3)browseMode(1,null);search();}
    refresh=true;return true;
   }
@@ -2229,7 +2127,7 @@ public final class Menu extends Screen {
   mx=(int)Math.floor(cursorX);my=(int)Math.floor(cursorY);
   if(page==1&&canvas!=null&&smoothInk()&&(over(mx,my)||over(u,v))&&(u!=mx||v!=my))refresh=true;
   if(mx!=u||my!=v){
-   if(edit&&canvas!=null&&(over(mx,my)!=over(u,v)||over(mx,my)&&(px(mx)!=px(u)||py(my)!=py(v)))||drag>=0||slider!=0)refresh=true;
+   if(edit&&canvas!=null&&(over(mx,my)!=over(u,v)||over(mx,my)&&(px(mx)!=px(u)||py(my)!=py(v)))||slider!=0)refresh=true;
    else for(var r:hits)if(r.inside(u,v)!=r.inside(mx,my)){refresh=true;break;}
   }
  }
@@ -2253,12 +2151,6 @@ public final class Menu extends Screen {
   }
   if(click.button()==1&&overModel()){resetModel();return true;}
   if(pending!=null)return true;
-  if(dashboard()){
-   for(int i=2;i>=0;i--){
-    int k=order[i];if(mx<cx[k]||mx>=cx[k]+300||my<cy[k]||my>=cy[k]+(folded[k]?57:338))continue;
-    if(my<cy[k]+57){panelHeader(k,click.button());return true;}break;
-   }
-  }
   if(page==1&&edit&&over(mx,my)&&canvas!=null&&pending==null){
    if(playback!=null){playStrip();return true;}
    if(onEdge()&&(click.modifiers()&1)==0&&!Edges.exposed(sides[0],px(mx),py(my))){
@@ -2307,17 +2199,19 @@ public final class Menu extends Screen {
  private void advanceDrag(boolean finish){
   int rawX=mx,rawY=my;
   long now=System.nanoTime();
-  double f=finish?1:1-Math.exp(-(now-dragTime)/46000000.);
+  double distance=Math.hypot(aimX-smoothX,aimY-smoothY);
+  double tau=moving?30:22;
+  double f=finish?1:Math.max(1-Math.exp(-(now-dragTime)/(tau*1000000)),1-20/Math.max(1,distance));
   dragTime=now;smoothX+=(aimX-smoothX)*f;smoothY+=(aimY-smoothY)*f;
   mx=(int)Math.round(smoothX);my=(int)Math.round(smoothY);
-  if(turning||panning||drag>=0||slider!=0)moveControl();
+  if(!moving&&(turning||panning||slider!=0))moveControl();
   mx=rawX;my=rawY;
  }
  public boolean mouseDragged(Click click,double dx,double dy){
   pointer(click.x(),click.y());
   if(carry!=0){motion();return true;}
   if(pickingFace&&Math.hypot(mx-faceStartX,my-faceStartY)>4)pickingFace=false;
-  if(turning||panning||drag>=0||slider!=0){
+  if(turning||panning||slider!=0){
    aimX=mx;aimY=my;
    if(!smooth||slider==6)advanceDrag(true);
    return true;
@@ -2328,7 +2222,6 @@ public final class Menu extends Screen {
  private boolean moveControl(){
   if(turning){yaw+=(mx-lastX)*.022;pitch=Math.clamp(pitch+(my-lastY)*.02,-1.54,1.54);lastX=mx;lastY=my;refresh=true;return true;}
   if(panning){panX+=mx-lastX;panY+=my-lastY;clampView();lastX=mx;lastY=my;refresh=true;return true;}
-  if(drag>=0){cx[drag]=Math.clamp(mx-ox,0,660);cy[drag]=Math.clamp(my-oy,157,folded[drag]?456:247);refresh=true;return true;}
   if(slider!=0){slide();refresh=true;}return true;
  }
  public boolean mouseReleased(Click click){
@@ -2336,19 +2229,13 @@ public final class Menu extends Screen {
   if(gesture!=null&&painting){
    pointer(click.x(),click.y());moveGesture();gesture=null;painting=false;return true;
   }
-  if(turning||panning||drag>=0||slider!=0){pointer(click.x(),click.y());aimX=mx;aimY=my;advanceDrag(true);}
-  if(drag>=0){
-   for(int i=0;i<3;i++)if(i!=drag&&Math.abs(cx[drag]-cx[i])<146&&Math.abs(cy[drag]-cy[i])<48){
-    cx[drag]=cx[i];cy[drag]=cy[i];cx[i]=originX;cy[i]=Math.min(folded[i]?456:247,originY);break;
-   }
-   refresh=true;
-  }
+  if(turning||panning||slider!=0){pointer(click.x(),click.y());aimX=mx;aimY=my;advanceDrag(true);}
   if(pickingFace&&turning&&studioModel&&Math.hypot(mx-faceStartX,my-faceStartY)<=4){
    int id=ModelView.pick(mx-431,my-299,yaw,pitch,modelZoom);
    if(id>=0)changeFace(id);
   }
   pickingFace=false;
-  turning=false;panning=false;if(slider==1||slider==2||((slider==3||slider==4)&&themeWheel)||drag>=0)saveSettings();drag=-1;slider=0;painting=false;return true;
+  turning=false;panning=false;if(slider==1||slider==2||((slider==3||slider==4)&&themeWheel))saveSettings();slider=0;painting=false;return true;
  }
  // One wheel gesture can continue through sections until the pointer moves or rests.
  private static final String[] TAB_NAME={"Game modes","Pixel studio","Appearance","Textures","Packs","Favorites","Home","Skies"};
@@ -2376,11 +2263,13 @@ public final class Menu extends Screen {
  private Runnable tap;
  private long edgeTime;
  private void arm(int kind,int index,String label,BufferedImage icon,Runnable click){
-  carry=kind;carried=index;pickX=mx;pickY=my;carryLabel=label;carryIcon=icon;tap=click;moving=false;
+  drawToken=true;marker=-1;carry=kind;carried=index;pickX=mx;pickY=my;carryLabel=label;carryIcon=icon;tap=click;moving=false;
  }
  private void motion(){
   if(!moving&&Math.hypot(mx-pickX,my-pickY)>4)moving=true;
-  if(moving)refresh=true;
+  if(moving){aimX=mx;aimY=my;if(!smooth){smoothX=mx;smoothY=my;}
+   int location=carry==1?tabSlot():carry==2?frameSlot():dropZone()?1:0;
+   if(location!=marker){marker=location;refresh=true;}}
  }
  private void cancelCarry(){carry=0;tap=null;carryIcon=null;moving=false;refresh=true;}
  private boolean dropZone(){
@@ -2400,15 +2289,38 @@ public final class Menu extends Screen {
    else if(dropZone())tap.run();
   }finally{cancelCarry();}
  }
+ private int marker;
+ private boolean drawToken;
+ private Panel.Smooth token;
+ private static final net.minecraft.util.Identifier TOKEN=net.minecraft.util.Identifier.of("weaponmixer","drag");
  private void ghost(){
+  if(moving&&dropZone())rim(carry==3?708:239,carry==3?128:107,carry==3?230:384,carry==3?174:384,18,ac);
+ }
+ // The moving thumbnail is independent of the 4K panel and never steals its hit tests.
+ private void drawCarry(DrawContext c){
   if(!moving)return;
   int w=carry==1?TAB_WIDTH[carried]+12:carry==2?48:170;
-  int a=Math.clamp(mx-w/2,inset()+4,inset()+956-w),b=Math.clamp(my-20,-57,553);
-  if(dropZone())rim(carry==3?708:239,carry==3?128:107,carry==3?230:384,carry==3?174:384,18,ac);
-  box(a,b,w,42,22,BG);rim(a,b,w,42,22,ac);
-  if(carryIcon!=null)fit(carryIcon,a+7,b+5,32,32);
-  if(carry==1)centered(carryLabel,a+w/2,b+26,13,TEXT,true);
-  else if(carry!=2)text(carryLabel,a+45,b+26,13,TEXT,true,w-52);
+  if(token==null||token.getImage()==null){
+   token=new Panel.Smooth(688,176);
+   client.getTextureManager().registerTexture(TOKEN,token);drawToken=true;
+  }
+  if(drawToken){
+   var image=new BufferedImage(688,176,2);
+   var prev=g;g=image.createGraphics();
+   try{
+    g.scale(4,4);g.translate(1,1);
+    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+    box(0,0,w,42,22,BG);rim(0,0,w,42,22,ac);
+    if(carryIcon!=null)fit(carryIcon,7,5,32,32);
+    if(carry==1)centered(carryLabel,w/2,26,13,TEXT,true);
+    else if(carry!=2)text(carryLabel,45,26,13,TEXT,true,w-52);
+   }finally{g.dispose();g=prev;}
+   Panel.copy(image,token);drawToken=false;
+  }
+  float a=(float)Math.clamp(smoothX-inset()-w*.5,4,956-w),b=(float)Math.clamp(smoothY-20,-57,553);
+  var m=c.getMatrices();m.pushMatrix();m.translate(x+a*ww/960f,y+b*hh/600f);
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,TOKEN,0,0,0f,0f,172*ww/960,44*hh/600,688,176,688,176,0xffffffff);
+  m.popMatrix();
  }
  private static final int[] SECTIONS={6,3,1,2,0,5,7,4};
  private long sectionUntil,nextWheel;
@@ -2426,7 +2338,7 @@ public final class Menu extends Screen {
   boolean free=page==6||page==2||page==0&&selected<0&&!reviewing&&packQuery.isBlank()
     ||page==5&&!favoritePacks||page==1&&(mx<239||mx>=623||my<107||my>=491);
   if(!chain&&!outside&&!free)return false;
-  if(focus!=0||binding||slider!=0||turning||panning||drag>=0)return true;
+  if(focus!=0||binding||slider!=0||turning||panning)return true;
   if(now<nextWheel)return true;
   if(!chain||Math.signum(v)!=Math.signum(wheelAmount))wheelAmount=0;
   wheelAmount+=v;wheelX=mx;wheelY=my;sectionUntil=now+920000000L;
@@ -2469,8 +2381,7 @@ public final class Menu extends Screen {
  }
  public void renderBackground(DrawContext c,int a,int b,float d){}
  private int viewKey(){
-  int layout=page==0?(modeGrid?3:columns?1:0):0;
-  return page*100+10*(selected+1)+layout+(page==5&&favoritePacks?1:0);
+  return page*100+10*(selected+1)+(page==5&&favoritePacks?1:0);
  }
  private int lastView=-1,renderInset;
  private long entered,leaving;
@@ -2478,15 +2389,15 @@ public final class Menu extends Screen {
  private boolean switching;
  private static float ease(float t){t=Math.clamp(t,0f,1f);return t*t*(3-2*t);}
  int light(long now){
-  if(switching)return Math.round(255*(1-ease((now-leaving)/105000000f)));
-  return Math.round(255*ease((now-entered)/210000000f));
+  if(switching)return Math.round(255*(1-ease((now-leaving)/80000000f)));
+  return Math.round(255*ease((now-entered)/165000000f));
  }
  private void transition(long now){
   int next=viewKey();
   if(lastView<0||screen==null){lastSection=section();lastView=next;entered=now;refresh=true;return;}
   if(next==lastView){switching=false;return;}
   if(!switching){direction=section()>=lastSection?1:-1;switching=true;leaving=now;}
-  if(now-leaving>=105000000L){
+  if(now-leaving>=80000000L){
    lastSection=section();lastView=next;switching=false;refresh=true;entered=now;
   }
  }
@@ -2494,17 +2405,18 @@ public final class Menu extends Screen {
  public void render(DrawContext c,int a,int b,float delta){
   pointer(client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()));
   long now=System.nanoTime();
+  if(welcomeStart==0&&pending==null)welcomeStart=now;
   if(moving&&carry==2&&now>edgeTime&&my>=440&&my<=502){
    int side=mx<697?-1:mx>=910?1:0;
    if(side!=0){frameFirst=Math.clamp(frameFirst+side,0,Math.max(0,editingClip.order.length-5));edgeTime=now+170000000L;refresh=true;}
   }
   transition(now);glide(now);
   if(page==1&&playback!=null&&playback.advance(now))refresh=true;
-  if(smooth&&(drag>=0||turning||panning||slider!=0)&&(Math.round(smoothX)!=aimX||Math.round(smoothY)!=aimY))advanceDrag(false);
+  if(smooth&&(moving||turning||panning||slider!=0)&&(Math.round(smoothX)!=aimX||Math.round(smoothY)!=aimY))advanceDrag(false);
   if(undoUntil>0&&System.currentTimeMillis()>undoUntil){undoUntil=0;refresh=true;}
   if(resetUntil>0&&System.currentTimeMillis()>resetUntil){resetUntil=0;refresh=true;}
   if(taps>0&&System.currentTimeMillis()>deadline){taps=0;refresh=true;}
-  if(!switching&&(refresh||(chroma&&page!=3&&now-last>(resolution==2?125000000L:80000000L)))){
+  if(!switching&&(refresh||(chroma&&page!=3&&now-last>50000000L))){
    renderInset=inset();drawUi();Panel.upload(screen);if(entered==now)entered=System.nanoTime();refresh=false;last=now;
   }
   if(!switching)animatePreview(now);
@@ -2515,12 +2427,16 @@ public final class Menu extends Screen {
    dots.draw(c,width,height,client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()),TEXT,now,255);
    int top=hh/10,tw=screen.getWidth(),th=screen.getHeight(),header=th/11;
    c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y-top,0f,0f,ww,top,tw,header,tw,th,0xffffffff);
-   float lift=direction*(switching?-1:1)*height*.047f*fade*fade;
+   float lift=direction*(switching?-1:1)*height*.025f*fade*fade;
    var matrix=c.getMatrices();matrix.pushMatrix();
    matrix.translate(0,lift);
    c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y,0f,(float)header,ww,hh,tw,th-header,tw,th,light<<24|0xffffff);
    if(pending==null)spin.draw(c,x-(int)Math.round(renderInset*ww/960.),y,ww,hh,now,light);
+   if(selected==2&&pending==null&&!switching)skyView.draw(c,x,y,ww,hh,now,light);
    feedback(c,now);matrix.popMatrix();
+   drawCarry(c);
+   if(page==6&&pending==null&&!switching)welcome.draw(c,x,y-top,ww,top,now-welcomeStart,greeting,clock,TEXT,DIM);
+
   }
  }
 }

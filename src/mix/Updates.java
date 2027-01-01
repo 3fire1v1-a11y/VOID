@@ -13,12 +13,8 @@ import net.fabricmc.loader.api.FabricLoader;
 
 final class Updates {
  static final int LIMIT=16*1024*1024;
- static volatile String status="Check for updates";
- static volatile boolean enabled=true;
- private static boolean initialized,busy,ready;
- private static Path disabled;
- private static Thread installer;
- private static Path waiting;
+ static volatile String status="Manual updates";
+ private static boolean busy,ready;
  private static String VERSION;
  private static String installedVersion(){
   try{
@@ -27,36 +23,16 @@ final class Updates {
  }
  static String version(){return VERSION;}
  static synchronized void open(){
-  if(!initialized){
-   VERSION=installedVersion();
-   disabled=FabricLoader.getInstance().getConfigDir().resolve("weaponmixer/updates.off");
-   enabled=!Files.exists(disabled);initialized=true;
-  }
-  if(enabled)check();else status="Updates off";
+  if(VERSION==null)VERSION=installedVersion();
  }
- static synchronized void toggle(){
-  try{
-   if(enabled){
-    Files.createDirectories(disabled.getParent());
-    Files.writeString(disabled,"Automatic updates disabled");
-    if(installer!=null)Runtime.getRuntime().removeShutdownHook(installer);
-    installer=null;ready=false;enabled=false;status="Updates off";
-    if(waiting!=null)Files.deleteIfExists(waiting);waiting=null;
-   }else{
-    Files.deleteIfExists(disabled);enabled=true;check();
-   }
-  }catch(Exception e){status="Setting unavailable";}
- }
- static synchronized void check(){if(enabled)startCheck(true);}
- static synchronized void manual(){startCheck(enabled);}
- private static void startCheck(boolean download){
+ static synchronized void manual(){
   if(busy||ready)return;
   busy=true;status="Checking…";
   CompletableFuture.runAsync(()->{
    String result="Check failed · Retry";
-   try{result=fetch(download);}
+   try{result=fetch();}
    catch(Exception e){System.err.println("[VOID] Update check failed: "+e.getClass().getSimpleName());}
-   finally{synchronized(Updates.class){busy=false;if(enabled==download)status=result;else if(enabled)check();}}
+   finally{synchronized(Updates.class){busy=false;status=result;}}
   });
  }
  static boolean newer(String candidate,String current){
@@ -75,7 +51,7 @@ final class Updates {
       "release-assets.githubusercontent.com","objects.githubusercontent.com").contains(uri.getHost()))throw new IOException();
    var conn=(HttpsURLConnection)uri.toURL().openConnection();
    conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(6000);conn.setReadTimeout(12000);
-   conn.setRequestProperty("User-Agent","VOID-Fabric/"+VERSION);
+   conn.setRequestProperty("User-Agent","Helium-Fabric/"+VERSION);
    try{
     int code=conn.getResponseCode();
     if(code>=301&&code<=308){uri=uri.resolve(conn.getHeaderField("Location"));continue;}
@@ -99,7 +75,7 @@ final class Updates {
       ||jar.getEntry("mix/Menu.class")==null)throw new IOException("Incompatible release");
   }
  }
- private static String fetch(boolean download) throws Exception {
+ private static String fetch() throws Exception {
   String repo;
   try(var stream=Updates.class.getResourceAsStream("/void-repository.txt")){
    if(stream==null)return "Local build";
@@ -111,7 +87,7 @@ final class Updates {
   if(release.get("draft").getAsBoolean()||release.get("prerelease").getAsBoolean()||!tag.startsWith("v"))return "No stable release";
   String next=tag.substring(1);
   if(!newer(next,VERSION))return "Up to date";
-  String name="VOID-"+next+"-fabric-1.21.11.jar";
+  String name="Helium-Textures-"+next+"-fabric-1.21.11.jar";
   for(var entry:release.getAsJsonArray("assets")){
    var asset=entry.getAsJsonObject();
    if(!name.equals(asset.get("name").getAsString()))continue;
@@ -119,7 +95,7 @@ final class Updates {
    if(!digest.matches("sha256:[a-f0-9]{64}"))throw new IOException();
    String url=asset.get("browser_download_url").getAsString();
    if(!url.startsWith("https://github.com/")||!url.endsWith("/releases/download/"+tag+"/"+name))throw new IOException();
-   if(!download)return "Available v"+next;
+
    var origin=FabricLoader.getInstance().getModContainer("weaponmixer").orElseThrow().getOrigin().getPaths();
    Path mods=FabricLoader.getInstance().getGameDir().resolve("mods").toRealPath();
    if(origin.size()!=1||Files.isSymbolicLink(origin.getFirst()))return "Manual install";
@@ -127,7 +103,7 @@ final class Updates {
    if(!mods.equals(jar.getParent())||!jar.toString().endsWith(".jar"))return "Manual install";
    String oldHash=InstallUpdate.hash(jar);
    validate(jar,VERSION,oldHash);
-   if(enabled)status="Downloading "+next;
+   status="Downloading "+next;
    byte[] data=read(url,LIMIT);
    if(data.length!=asset.get("size").getAsLong())throw new IOException();
    Path staged=Files.createTempFile(mods,".void-",".pending");
@@ -135,10 +111,10 @@ final class Updates {
     Files.write(staged,data);
     validate(staged,next,digest.substring(7));
     synchronized(Updates.class){
-     if(!enabled)return "Updates off";
-     installer=prepare(jar,staged,oldHash,digest.substring(7));
+
+     var installer=prepare(jar,staged,oldHash,digest.substring(7));
      Runtime.getRuntime().addShutdownHook(installer);
-     waiting=staged;ready=true;
+     ready=true;
     }
     return "Restart for "+next;
    }finally{if(!ready)Files.deleteIfExists(staged);}

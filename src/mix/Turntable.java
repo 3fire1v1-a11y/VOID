@@ -38,7 +38,7 @@ final class Turntable {
    MinecraftClient.getInstance().getTextureManager().registerTexture(ID,texture);
    last=0;
   }
-  if(now-last>=33333333L||baked!=signature){
+  if(now-last>=16666666L||baked!=signature){
    var g=atlas.createGraphics();
    g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,W,H);g.setComposite(AlphaComposite.SrcOver);
    double angle=now%7200000000L*(2*Math.PI/7200000000L);

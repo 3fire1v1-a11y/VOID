@@ -1,9 +1,12 @@
-# Helium Textures 25.0.0
+# Helium Textures 2.0.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
 
 ## Home and editing
+
+The grid uses a 3840 × 2160 interface surface. Appearance controls the typed username greeting and local 24-hour clock independently. Those details are drawn locally on Home.
+Select a pack in Custom skies to preview its rotating skybox. ON or Use sky applies it. OFF returns to the active pack stack. The preview uses a day or night layer and does not simulate shader effects, terrain, or all Skyboxify weather rules.
 
 Drag any top tab onto another position to change the navigation and scroll order. Helium remembers it between sessions.
 In Textures, drag a source onto the preview to queue a change. In Pixel Studio, switch to 3D and drag a source onto the model to replace the current drawing. Undo restores the previous draft. Save & apply commits the edit.
@@ -16,19 +19,17 @@ Use the same full-screen navigation on every tab. Choose Dark or White in Appear
 
 In Pixel Studio, Reset texture asks for confirmation, then removes the current override and reloads the underlying pack. Saved art stays on disk. Resetting fire resets both linked layers. Editing normal fire or soul fire in the studio applies the painted sheet and animation timing to both variants. Packs with two distinct layers keep both when selected together. Open the menu once to repair older single-layer fire exports.
 
-The mod retains the original VOID- filename prefix, Fabric ID and configuration paths for compatibility with installed versions.
+## Manual updates
 
-## Automatic updates
+To switch from VOID 25.x to Helium Textures V2, quit Minecraft and replace the old JAR manually. Keep only one copy. The Fabric ID and config paths stay the same. V2 uses a new release number and the older updater skips lower version numbers.
 
-Install one Helium Textures JAR directly in the Minecraft profile's mods folder. F8 opens the menu. Appearance shows the installed version, update status, Auto-update switch and Check now. When automatic updates are off, Check now only checks availability. Enable Auto-update to download and stage a newer release. Turning updates off cancels a queued installation.
+Use Home → Fetch update to check GitHub and stage a newer compatible build. Opening the menu never checks for updates. GitHub receives the request and the Helium Textures version. Helium Textures sends no player name, pack list or game settings. Only a newer matching Fabric 1.21.11 JAR is downloaded. Helium Textures checks the SHA-256 digest supplied by GitHub, mod ID, Minecraft target and version. This trusts the release publisher and GitHub. It does not authenticate a separate author signature.
 
-With updates on, opening the menu checks the latest stable GitHub Release in the background. GitHub receives the request and the Helium Textures version. Helium Textures sends no player name, pack list or game settings. Only a newer matching Fabric 1.21.11 JAR is downloaded. Helium Textures checks the SHA-256 digest supplied by GitHub, mod ID, Minecraft target and version. This trusts the release publisher and GitHub. It does not authenticate a separate author signature.
-
-When the status says Restart, quit Minecraft normally and wait for it to close before relaunching. A small Java helper waits for the game to exit and atomically replaces the JAR in place. Its filename stays the same. Check the version inside the menu. To roll back, close Minecraft, move the current JAR out of mods, and remove the .previous suffix from the backup. Disable updates before opening the menu by creating config/weaponmixer/updates.off. If an install fails, see mods/void-update.log.
+When the status says Restart, quit Minecraft normally and wait for it to close before relaunching. A small Java helper waits for the game to exit and atomically replaces the JAR in place. Its filename stays the same. Check the version inside the menu. To roll back, close Minecraft, move the current JAR out of mods, and remove the .previous suffix from the backup. If an install fails, see mods/void-update.log.
 
 ### Publishing a release
 
-The numeric GitHub repository ID goes in meta/void-repository.txt. A build without it displays Local build and never looks up an unverified repository. Forks should change this ID to their own before distributing. Bump the version in meta/fabric.mod.json, build and publish a stable release tagged vMAJOR.MINOR.PATCH with the matching VOID-MAJOR.MINOR.PATCH-fabric-1.21.11.jar attached. A commit alone does not trigger an update.
+The numeric GitHub repository ID goes in meta/void-repository.txt. A build without it displays Local build and never looks up an unverified repository. Forks should change this ID to their own before distributing. Bump the version in meta/fabric.mod.json, build and publish a stable release tagged vMAJOR.MINOR.PATCH with the matching Helium-Textures-MAJOR.MINOR.PATCH-fabric-1.21.11.jar attached. A commit alone does not trigger an update.
 
 ## Freehand
 
@@ -78,7 +79,7 @@ Open Textures → UI to browse Minecraft 1.21.11 buttons, HUD sprites, inventory
 - Choose Sources to browse a single pack, or use the arrows below the preview. The number in each card is the number of matching local packs.
 - Animations previews standard Minecraft PNG sheets with animation metadata. Stages cycles through related sprites for inspection. In game, Minecraft controls which state or face appears. All stages applies the available files together. Base only applies the first available part. Custom model scripts and arbitrary filenames are outside this naming-based system.
 - Pixel studio supports Pick or middle-click to sample a pixel. Copy hex copies #RRGGBB. Pick also sets the brush opacity. Click the Appearance color swatch to copy a menu color. Click Discard twice to revert an unsaved drawing.
-- Appearance includes Smooth dragging for ClickGUI panels, model rotation, sliders, the color wheel and canvas panning. Brush strokes and timeline scrubbing remain precise.
+- Appearance includes Smooth dragging for tabs, source thumbnails, animation frames, model rotation, sliders, the color wheel and canvas panning. Brush strokes and timeline scrubbing remain precise.
 - In Custom skies, switch Native sky to 512× faces for 3 by 2 sky atlases. Helium Textures exports six 512 by 512 faces per layer. Original packs are unchanged. Other sky layouts retain their original resolution. Skyboxify handles OptiFine or MCPatcher world0 layers when installed.
 - Settings and custom art live in config/weaponmixer. Helium Textures writes its own resource pack under resourcepacks/Weapon Mixer - Generated.
 
@@ -95,7 +96,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find VOID-25.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find Helium-Textures-2.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

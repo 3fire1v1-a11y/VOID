@@ -31,12 +31,17 @@ final class PreviewMesh {
  private record Face(Point a,Point b,Point d,String key,int tint,boolean shade){}
  private final List<Face> faces=new ArrayList<>();
  private double cx,cy,cz,scale;
+ static boolean layered(String id){
+  return id.endsWith("potion")||id.equals("tipped_arrow")||id.startsWith("leather_")||id.equals("firework_star")||id.equals("filled_map");
+ }
  static PreviewMesh capture(ItemStack stack){
   var result=new PreviewMesh();
   if(stack==null)return result;
   try{
    var state=new Capture();
    var client=MinecraftClient.getInstance();
+   String itemId=net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+   if(result.entity(itemId)){result.center();return result;}
    if(stack.getItem() instanceof BlockItem item){
     var block=item.getBlock();
     String name=net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
@@ -49,7 +54,11 @@ final class PreviewMesh {
       result.part(EntityModelLayers.BELL,texture,false,0);
       result.block(block.getDefaultState(),0);
      }else result.part(EntityModelLayers.CHEST,texture,false,0);
-    }else if(block instanceof PlantBlock||block instanceof AbstractPlantBlock||block instanceof AbstractRailBlock||block instanceof TorchBlock||block instanceof VineBlock){
+    }else if(block instanceof DoorBlock||block instanceof LanternBlock||block instanceof CampfireBlock||
+      block instanceof CandleBlock||block instanceof FlowerPotBlock||block instanceof BrewingStandBlock||
+      block instanceof PointedDripstoneBlock||name.endsWith("_chain")||name.equals("bamboo")||
+      name.equals("leaf_litter")||name.equals("wildflowers")||name.equals("pink_petals")||
+      block instanceof PlantBlock||block instanceof AbstractPlantBlock||block instanceof AbstractRailBlock||block instanceof TorchBlock||block instanceof VineBlock){
      var base=block.getDefaultState();
      result.block(base,0);
      var half=net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF;
@@ -61,7 +70,7 @@ final class PreviewMesh {
    for(var layer:state.layers)for(var q:layer.getQuads()){
     if(result.faces.size()>=512)return new PreviewMesh();
     var id=q.sprite().getContents().getId();
-    if(!id.getNamespace().equals("minecraft")||!id.getPath().startsWith("block/"))return new PreviewMesh();
+    if(!id.getNamespace().equals("minecraft")||!(id.getPath().startsWith("block/")||layered(itemId)&&id.getPath().startsWith("item/")))return new PreviewMesh();
     int index=q.tintIndex();
     int color=index>=0&&index<layer.colors.length?layer.colors[index]:-1;
     result.faces.add(new Face(point(q,0),point(q,1),point(q,3),Catalog.ROOT+id.getPath()+".png",color,q.shade()));
@@ -74,10 +83,41 @@ final class PreviewMesh {
   }catch(RuntimeException unsupported){return new PreviewMesh();}
   return result;
  }
+ private boolean entity(String id){
+  EntityModelLayer layer=switch(id){
+   case "shield" -> EntityModelLayers.SHIELD;
+   case "trident" -> EntityModelLayers.TRIDENT;
+   case "decorated_pot" -> EntityModelLayers.DECORATED_POT_SIDES;
+   case "player_head" -> EntityModelLayers.PLAYER_HEAD;
+   case "dragon_head" -> EntityModelLayers.DRAGON_SKULL;
+   case "creeper_head" -> EntityModelLayers.CREEPER_HEAD;
+   case "piglin_head" -> EntityModelLayers.PIGLIN_HEAD;
+   case "skeleton_skull" -> EntityModelLayers.SKELETON_SKULL;
+   case "wither_skeleton_skull" -> EntityModelLayers.WITHER_SKELETON_SKULL;
+   case "zombie_head" -> EntityModelLayers.ZOMBIE_HEAD;
+   default -> id.endsWith("_banner")?EntityModelLayers.STANDING_BANNER_FLAG:
+     id.endsWith("copper_golem_statue")?EntityModelLayers.COPPER_GOLEM:null;
+  };
+  if(layer==null)return false;
+  String key=Creative.textures.get(id).stream().filter(k->k.contains("/entity/")).findFirst().orElseThrow();
+  if(id.endsWith("_banner")){
+   part(EntityModelLayers.STANDING_BANNER,key,false,0);
+   String name=id.substring(0,id.length()-7);
+   for(var color:net.minecraft.util.DyeColor.values())if(color.asString().equals(name))dye=color.getEntityColor();
+  }
+  if(id.equals("decorated_pot"))part(EntityModelLayers.DECORATED_POT_BASE,key.replace("_side.png","_base.png"),false,0);
+  part(layer,key,false,0);
+  return !faces.isEmpty();
+ }
+ private int dye=-1;
  // These inventory items are drawn by special renderers, with an unfolded entity texture.
  private void part(EntityModelLayer layer,String texture,boolean bed,int offset){
   var model=MinecraftClient.getInstance().getLoadedEntityModels().getModelPart(layer);
-  model.forEachCuboid(new MatrixStack(),(entry,path,index,box)->{
+  var matrices=new MatrixStack();
+  if(downward(layer)){
+   matrices.scale(1,-1,-1);
+  }
+  model.forEachCuboid(matrices,(entry,path,index,box)->{
    for(var quad:box.sides){
     Point[] points=new Point[4];
     for(int i=0;i<4;i++){
@@ -85,9 +125,17 @@ final class PreviewMesh {
      var p=entry.getPositionMatrix().transformPosition(new org.joml.Vector3f(v.worldX(),v.worldY(),v.worldZ()));
      points[i]=new Point(p.x,bed?-p.z:p.y,bed?p.y+offset:p.z,v.u(),v.v());
     }
-    faces.add(new Face(points[0],points[1],points[3],texture,-1,true));
+    faces.add(new Face(points[0],points[1],points[3],texture,dye,true));
    }
   });
+ }
+ private static boolean downward(EntityModelLayer layer){
+  return layer==EntityModelLayers.COPPER_GOLEM||layer==EntityModelLayers.PLAYER_HEAD||
+   layer==EntityModelLayers.DRAGON_SKULL||layer==EntityModelLayers.CREEPER_HEAD||
+   layer==EntityModelLayers.PIGLIN_HEAD||layer==EntityModelLayers.SKELETON_SKULL||
+   layer==EntityModelLayers.WITHER_SKELETON_SKULL||layer==EntityModelLayers.ZOMBIE_HEAD||
+   layer==EntityModelLayers.STANDING_BANNER||layer==EntityModelLayers.STANDING_BANNER_FLAG||
+   layer==EntityModelLayers.SHIELD||layer==EntityModelLayers.TRIDENT;
  }
  private void block(BlockState state,int dy){
   var client=MinecraftClient.getInstance();
