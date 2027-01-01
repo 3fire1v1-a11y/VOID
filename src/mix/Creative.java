@@ -23,14 +23,19 @@ final class Creative {
    }
   }catch(Exception e){throw new ExceptionInInitializerError(e);}
  }
- record Entry(String name,String search,ItemStack stack,List<String> parts){}
+ record Entry(String id,String name,String search,ItemStack stack,List<String> parts){}
  record Group(String title,List<String> cards){}
+ final Map<String,Entry> byId=new HashMap<>();
  final Map<String,Entry> entries=new HashMap<>();
  final List<Group> groups=new ArrayList<>();
  final Map<String,Set<String>> shared=new HashMap<>();
  void add(List<String> list,String id,ItemStack stack){
   var keys=textures.get(id);
   if(keys==null)return;
+  if(stack==null){
+   var item=Registries.ITEM.get(net.minecraft.util.Identifier.ofVanilla(id));
+   if(item!=null)stack=item.getDefaultStack();
+  }
   String name=stack==null?id.replace('_',' '):stack.getName().getString();
   StringBuilder extra=new StringBuilder();
   if(stack!=null){
@@ -42,7 +47,8 @@ final class Creative {
   }
   if(!extra.isEmpty())name=extra.toString().strip();
   String token="#"+entries.size();
-  entries.put(token,new Entry(name,Catalog.normalize(id+" "+name+" "+String.join(" ",keys)),stack,keys));
+  entries.put(token,new Entry(id,name,Catalog.normalize(id+" "+name+" "+String.join(" ",keys)),stack,keys));
+  byId.putIfAbsent(id,entries.get(token));
   list.add(token);
   for(var k:keys)shared.computeIfAbsent(k,z->new HashSet<>()).add(id);
  }

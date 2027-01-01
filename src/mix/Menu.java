@@ -64,7 +64,7 @@ public final class Menu extends Screen {
  private void apply(boolean includePicks){
   try{
    int count=includePicks?MixDraft.picks.size():0;
-   cache.clear();
+   shapes.clear();cache.clear();
    if(includePicks)MixDraft.commit(lib);else lib.build();
    var pm=client.getResourcePackManager();
    String id="file/"+Library.NAME;
@@ -374,7 +374,7 @@ public final class Menu extends Screen {
  private void queueUi(){
   var choice=new Catalog.Choice(restrict.title(),restrict,3);
   for(String k:restrict.ui)MixDraft.select(k,choice,List.of(k),false);
-  cache.clear();refresh=true;
+  shapes.clear();cache.clear();refresh=true;
   status="Queued "+restrict.ui.size()+" UI textures from "+restrict.title();
  }
  private String selectedCard="";
@@ -548,7 +548,7 @@ public final class Menu extends Screen {
     t("Smooth dragging",242,577,16,TEXT);toggleSwitch(395,555,smooth,()->{smooth=!smooth;saveSettings();});
    }else text(status,239,578,15,DIM,false,692);
    if(page==2&&selected<0)button(extra?"Other profiles on":"Other profiles off",725,553,205,38,extra,()->{
-    try{Path f=lib.config.resolve("profiles.enabled");if(extra) Files.deleteIfExists(f);else Files.writeString(f,"enabled");restrict=null;motionOnly=false;cache.clear();scan();}catch(IOException e){error(e);}
+    try{Path f=lib.config.resolve("profiles.enabled");if(extra) Files.deleteIfExists(f);else Files.writeString(f,"enabled");restrict=null;motionOnly=false;shapes.clear();cache.clear();scan();}catch(IOException e){error(e);}
    });
   }
  }
@@ -635,7 +635,7 @@ public final class Menu extends Screen {
    if(!reviewing)button("Review "+n+(n==1?" pick":" picks"),235,535,170,43,false,()->{clearFind();reviewing=true;});
    else button(undoUntil>System.currentTimeMillis()?"Confirm clear":"Clear picks",235,535,152,43,false,()->{
     long now=System.currentTimeMillis();if(now>undoUntil){undoUntil=now+3000;return;}
-    MixDraft.picks.clear();cache.clear();undoUntil=0;clearFind();
+    MixDraft.picks.clear();shapes.clear();cache.clear();undoUntil=0;clearFind();
    });
   }else{
    button("Saved",235,535,105,43,false,()->browseMode(2,null));
@@ -645,15 +645,15 @@ public final class Menu extends Screen {
   if(n>0||packChanged)button("Save & apply",765,535,166,43,true,()->{saveMix();if(MixDraft.picks.isEmpty())clearFind();});
   else button("Browse packs",765,535,166,43,true,()->go(4));
  }
- private BufferedImage sample(Catalog.Choice option){
+ private BufferedImage sample(String target,Catalog.Choice option){
   String key="choice:"+target+"|"+option.mode()+"|"+(option.pack()==null?"":option.pack().path);
   if(cache.containsKey(key))return cache.get(key);
   BufferedImage result=null;
   try{
-   var d=Catalog.image(Variants.available(target,option,lib),option,lib);
+   var d=Catalog.image(target,option,lib);
    var loop=Timeline.parse(d.image(),d.meta());
    var im=loop==null?d.image():loop.current();
-   double scale=Math.min(1,(UiAssets.gui(target)?96.:48.)/Math.max(im.getWidth(),im.getHeight()));
+   double scale=Math.min(1,(UiAssets.gui(target)?96.:target.contains("/entity/")?128.:48.)/Math.max(im.getWidth(),im.getHeight()));
    int w=Math.max(1,(int)(im.getWidth()*scale)),h=Math.max(1,(int)(im.getHeight()*scale));
    result=new BufferedImage(w,h,2);
    var pen=result.createGraphics();pen.drawImage(im,0,0,w,h,null);pen.dispose();
@@ -662,7 +662,8 @@ public final class Menu extends Screen {
  }
  private void sourceDrawer(){
   box(696,80,249,455,14,tint(BG,TEXT,.032f));rim(696,80,249,455,14,LINE);
-  text(Catalog.title(target),709,109,16,TEXT,true,185);
+  var selectedEntry=creative.entries.get(selectedCard);
+  text(selectedEntry==null?Catalog.title(target):selectedEntry.name(),709,109,16,TEXT,true,185);
   quiet("",6,900,80,42,false,()->sourceList=false);
   caption("CHOOSE A SOURCE",709,142);
   String hoverName="Select to queue a texture";sourceScroll.limit(sources.size()*52-5-337);
@@ -672,7 +673,9 @@ public final class Menu extends Screen {
    var option=sources.get(i);boolean active=sourceIndex==i;
    boolean over=hit(704,y,230,47,()->{sourceList=false;sourceIndex=index;source(0);queueChoice();});
    box(704,y,230,47,11,active?tint(BG,ac,.19f):over?tint(BG,ac,.1f):BTN);
-   tile(target,sample(option),711,y+5,36,154,491);
+   var thumbnail=sample(Variants.available(target,option,lib),option);
+   if(UiAssets.gui(target))fit(thumbnail,711,y+5,36,36);
+   else spin.add(model(selectedEntry,target,thumbnail,option),target,thumbnail,null,711,y+5,36,154,491);
    text(option.label(),753,y+29,13,active?ac:TEXT,true,151);
    if(active)symbol(905,y+11,7,ac);
    if(over)hoverName=option.label();
@@ -735,7 +738,7 @@ public final class Menu extends Screen {
   }
   endViewport(packsScroll,937);
   text(list.size()+" packs",239,513,15,DIM,false,260);
-  button("Rescan",812,486,118,40,false,()->{cache.clear();scan();});
+  button("Rescan",812,486,118,40,false,()->{shapes.clear();cache.clear();scan();});
  }
 
 
@@ -796,7 +799,33 @@ public final class Menu extends Screen {
  };
  private void tile(String key,BufferedImage image,int x,int y,int size,int top,int bottom){
   if(UiAssets.gui(key))fit(image,x,y,size,size);
-  else spin.add(key,image,null,x,y,size,top,bottom);
+  else spin.add(null,key,image,null,x,y,size,top,bottom);
+ }
+ private final Map<String,PreviewMesh> shapes=new HashMap<>();
+ private PreviewMesh.Bound model(Creative.Entry entry,String key,BufferedImage image,Catalog.Choice choice){
+  if(image==null||!(key.startsWith(Catalog.BLOCK)||key.startsWith(Catalog.ROOT+"entity/shulker/")||key.endsWith("/conduit/base.png")))return null;
+  if(entry==null){
+   var owners=creative.shared.get(key);
+   entry=creative.byId.get(owners!=null&&owners.size()==1?owners.iterator().next():Faces.name(key));
+  }
+  if(entry==null)return null;
+  var stack=entry.stack();
+  var mesh=shapes.computeIfAbsent(entry.id(),id->PreviewMesh.capture(stack));
+  String primary=choice==null?key:Variants.available(key,choice,lib);
+  return mesh.bind(part->{
+   if(part.equals(primary)&&!part.contains("/entity/"))return image;
+   // A partial pack may supply only one face. Keep the other faces on their normal textures.
+   var source=choice;
+   if(source==null){
+    var pick=MixDraft.picks.get(Variants.root(part));
+    if(restrict!=null)source=new Catalog.Choice("",restrict,3);
+    else if(pick!=null&&pick.mode()>=0)try{source=pick.resolve(lib);}catch(IOException missing){return null;}
+    else if(lib.art&&lib.saved.contains(part)&&!lib.off.contains(part))source=new Catalog.Choice("",null,2);
+   }
+   if(source==null||source.mode()==3&&!source.pack().all.containsKey(part)||source.mode()==2&&!lib.saved.contains(part))
+    source=new Catalog.Choice("",null,1);
+   return sample(part,source);
+  });
  }
  private BufferedImage[] caps(String key,BufferedImage image){
   BufferedImage[] sides=null;
@@ -873,22 +902,28 @@ public final class Menu extends Screen {
    top+=part.height()+42;
   }
   if(!filter.isBlank()){
-   // Merge duplicate entries from Creative, Saved and the game modes.
+   // Distinct inventory models can share one sprite (planks, fence, slab, stairs).
    var unique=new LinkedHashMap<String,String>();
+   var covered=new HashSet<String>();
    for(String token:found){
     var e=creative.entries.get(token);
-    if(e!=null&&e.parts().size()>1)unique.putIfAbsent(e.name()+e.parts(),token);
-    else unique.putIfAbsent(texture(token),token);
+    if(e!=null){
+     unique.putIfAbsent(e.id()+"|"+e.name(),token);
+     covered.add(texture(token));
+     if(e.id().endsWith("shulker_box")||e.id().equals("conduit"))covered.addAll(e.parts());
+    }
    }
+   for(String token:found)if(!creative.entries.containsKey(token)&&!covered.contains(token))unique.putIfAbsent(token,token);
    for(String k:Catalog.tabs.get(2)){
-    if(!eligible(k))continue;
+    if(!eligible(k)||covered.contains(k))continue;
     String name=Catalog.normalize(Catalog.title(k));boolean ok=true;
     for(String term:terms)if(!name.contains(term)){ok=false;break;}
     if(ok)unique.putIfAbsent(k,k);
    }
    var ordered=new ArrayList<>(unique.values());String q=Catalog.normalize(filter);
    ordered.sort(Comparator.comparingInt(t->{
-    String name=Catalog.normalize(Catalog.title(texture(t)));
+    var entry=creative.entries.get(t);
+    String name=Catalog.normalize(entry==null?Catalog.title(texture(t)):entry.name());
     return name.equals(q)?0:name.startsWith(q)?1:2;
    }));
    sections.clear();found.clear();found.addAll(ordered);
@@ -1072,7 +1107,7 @@ public final class Menu extends Screen {
  private void undoAll(){
   long now=System.currentTimeMillis();
   if(now>undoUntil){undoUntil=now+3000;return;}
-  MixDraft.picks.clear();undoUntil=0;cache.clear();status="Pending choices cleared.";results(false);
+  MixDraft.picks.clear();undoUntil=0;shapes.clear();cache.clear();status="Pending choices cleared.";results(false);
  }
  private void controlsForAnimation(){
   if(clip==null||viewing==null)return;
@@ -1097,7 +1132,7 @@ public final class Menu extends Screen {
   box(708,128,230,174,16,tint(BG,ac,.045f));rim(708,128,230,174,16,LINE);
   if(viewing==null)return;
   BufferedImage im=clip==null?viewing.image():clip.current();
-  if(!UiAssets.gui(target))spin.large(target,im,viewingFaces);
+  if(!UiAssets.gui(target))spin.large(model(creative.entries.get(selectedCard),target,im,sources.get(sourceIndex)),target,im,viewingFaces);
   else fit(im,718,135,210,157);
  }
  void animatePreview(long now){
@@ -1216,7 +1251,10 @@ public final class Menu extends Screen {
    if(on||queued!=null)box(a+11,b,tw-22,3,2,ac);
    var image=thumb(k);
    if(UiAssets.gui(k))fit(image,a+9,b+12,tw-18,59);
-   else spin.add(k,image,k.startsWith(Catalog.BLOCK)?caps(k,image):null,a+tw/2-35,b+6,70,117,537);
+   else {
+    var mesh=model(entry,k,image,null);
+    spin.add(mesh,k,image,mesh==null&&k.startsWith(Catalog.BLOCK)?caps(k,image):null,a+tw/2-35,b+6,70,117,537);
+   }
    if(queued!=null){
     box(a+5,b+6,15,15,15,ac);stroke(1.7f,contrast(ac));
     path(a+8,b+13,a+11,b+16,a+17,b+10);
@@ -1675,7 +1713,7 @@ public final class Menu extends Screen {
     if(editingClip==null)editTile=0;
     restrict=null;motionOnly=false;
    }
-   original=state();baseline=canvas;cache.clear();dirty=false;discard=false;
+   original=state();baseline=canvas;shapes.clear();cache.clear();dirty=false;discard=false;
    apply();preview();
    if(status.startsWith("Mix applied"))status="Saved "+Catalog.title(artKey)+"   ·   "+canvas.getWidth()+" × "+canvas.getHeight()+" px";
   }catch(Exception e){error(e);}
@@ -1816,7 +1854,7 @@ public final class Menu extends Screen {
  private void resetMix(){
   if(System.currentTimeMillis()>deadline)taps=0;
   deadline=System.currentTimeMillis()+3500;
-  if(++taps==3){packChanged=true;MixDraft.picks.clear();cache.clear();Arrays.fill(lib.pick,0);lib.art=false;taps=0;preview();status="Apply to reset. Art stays saved.";}else status="Click Reset three times to clear.";
+  if(++taps==3){packChanged=true;MixDraft.picks.clear();shapes.clear();cache.clear();Arrays.fill(lib.pick,0);lib.art=false;taps=0;preview();status="Apply to reset. Art stays saved.";}else status="Click Reset three times to clear.";
  }
  private void dashboardUi(float phase){
   frame(10,76,940,74,22);

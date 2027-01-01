@@ -1,4 +1,4 @@
-# VOID 21.0.0
+# VOID 21.1.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one VOID JAR in the mods directory. Skyboxify is optional.
@@ -23,7 +23,7 @@ Save & apply writes a PNG and Minecraft animation metadata. Existing animation s
 
 ## Texture previews
 
-Select a card to open its sources immediately. Click a source to queue it. The grid, source list and enlarged preview spin automatically. UI sprites stay flat. The previews use extruded pixels and textured block shapes, so custom model geometry can differ in game. Manual rotation is available in Pixel Studio's 3D view. No ground effect is left on close.
+Select a card to open its sources immediately. Click a source to queue it. The grid, source list and enlarged preview spin automatically. UI sprites stay flat. Creative block previews use the active Minecraft inventory model, with the selected source's textures mapped onto its faces. Stairs, slabs, fences and other items sharing one sprite stay separate in search. Choosing a texture still affects all models using that sprite. Inactive packs supply textures only. Special renderers and unsupported models use simplified previews. Manual rotation is available in Pixel Studio's 3D view. No ground effect is left on close.
 
 ## Quick find
 
@@ -70,7 +70,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find VOID-21.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find VOID-21.1.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

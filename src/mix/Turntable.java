@@ -14,24 +14,25 @@ final class Turntable {
  private static final Identifier ID=Identifier.of("weaponmixer","turntable");
  private static final BufferedImage atlas=new BufferedImage(W,H,BufferedImage.TYPE_INT_ARGB);
  private static Panel.Smooth texture;
- private record Tile(String key,BufferedImage image,BufferedImage[] sides,int x,int y,int w,int h,int top,int bottom,int u,int v,int sw,int sh){}
+ private final float[] depth=new float[224*171];
+ private record Tile(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides,int x,int y,int w,int h,int top,int bottom,int u,int v,int sw,int sh){}
  private final ArrayList<Tile> tiles=new ArrayList<>();
  private Tile detail;
  private long last;
  private int baked;
  void clear(){tiles.clear();detail=null;}
- void add(String key,BufferedImage image,BufferedImage[] sides,int x,int y,int size,int top,int bottom){
+ void add(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides,int x,int y,int size,int top,int bottom){
   int i=tiles.size();
-  if(image!=null&&i<36)tiles.add(new Tile(key,image,sides,x,y,size,size,top,bottom,i%9*CELL+1,i/9*CELL+1,CELL-2,CELL-2));
+  if(image!=null&&i<36)tiles.add(new Tile(mesh,key,image,sides,x,y,size,size,top,bottom,i%9*CELL+1,i/9*CELL+1,CELL-2,CELL-2));
  }
- void large(String key,BufferedImage image,BufferedImage[] sides){
-  detail=new Tile(key,image,sides,711,129,224,171,129,300,1,321,224,171);
+ void large(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides){
+  detail=new Tile(mesh,key,image,sides,711,129,224,171,129,300,1,321,224,171);
  }
  void draw(DrawContext c,int x,int y,int w,int h,long now){
   if(detail!=null)tiles.add(detail);
   if(tiles.isEmpty())return;
   int signature=1;
-  for(var t:tiles)signature=31*signature+t.image.hashCode()+t.key.hashCode();
+  for(var t:tiles)signature=31*signature+t.image.hashCode()+t.key.hashCode()+(t.mesh==null?0:t.mesh.model().hashCode());
   if(texture==null||texture.getImage()==null){
    texture=new Panel.Smooth(W,H);
    MinecraftClient.getInstance().getTextureManager().registerTexture(ID,texture);
@@ -42,6 +43,10 @@ final class Turntable {
    g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,W,H);g.setComposite(AlphaComposite.SrcOver);
    double angle=now%7200000000L*(2*Math.PI/7200000000L);
    for(var t:tiles){
+    if(t.mesh!=null){
+     t.mesh.model().draw(atlas,depth,t.mesh.images(),t.u,t.v,t.sw,t.sh,angle);
+     continue;
+    }
     boolean cube=t.key.startsWith(Catalog.BLOCK);
     new ModelView(g,t.u,t.v,t.sw,t.sh,angle,cube?.42:.18,1.04,cube).renderTexture(t.key,t.image,t.sides);
    }

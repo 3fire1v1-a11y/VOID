@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "weaponmixer",
-  "version": "21.0.0",
+  "version": "21.1.0",
   "name": "VOID",
   "icon": "void.png",
   "description": "Press F8 for the texture library, sky mixer and pixel studio.",
