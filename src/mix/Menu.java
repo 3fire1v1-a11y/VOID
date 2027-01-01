@@ -1374,7 +1374,7 @@ public final class Menu extends Screen {
  private void enterStudio(){
   page=1;edit=true;selected=-1;focus=0;refresh=true;
   editRequested=discard=painting=panning=picking=pickingFace=turning=studioModel=flatTransform=false;
-  gesture=null;tool=0;freehand=false;shapeTray=true;confirmFlatten=0;slider=0;resetModel();
+  gesture=null;tool=0;freehand=false;confirmFlatten=0;slider=0;resetModel();
   if(clip!=null&&clip.playing)clip.toggle();
  }
  private void resumeDrawing(String key){
@@ -1475,7 +1475,7 @@ public final class Menu extends Screen {
  private boolean onEdge(){return face==1&&sides!=null&&sides.length==2;}
  private void layer(int id){
   if(sides==null)sides=new BufferedImage[]{canvas,new BufferedImage(canvas.getWidth(),canvas.getHeight(),2)};
-  if(id==1){tool=0;shapeTray=false;}
+  if(id==1){tool=0;}
   face=id;canvas=sides[id];studioModel=false;refresh=true;
   status=id==1?"Paint the bright outline   ·   Erase to inherit the sprite color":"Sprite   ·   Edge colors follow the outline.";
  }
@@ -1556,7 +1556,7 @@ public final class Menu extends Screen {
   studioModel=show;picking=false;resetModel();
   status=show?(cubeArt()?"Click a face to paint   ·   Drag to rotate   ·   Scroll to zoom":"Drag to rotate   ·   Scroll to zoom   ·   Right-click to reset"):onEdge()?"Paint the bright outline   ·   Erase to restore":"Left paint   ·   Right erase   ·   Middle sample";
  }
- private boolean freehand,shapeTray=true,solidShape;
+ private boolean freehand;
  private PaintStroke gesture;
  private double cursorX,cursorY;
  private boolean smoothInk(){return freehand&&!onEdge();}
@@ -1567,46 +1567,22 @@ public final class Menu extends Screen {
  private void drawingMode(boolean smoothMode){
   if(onEdge()&&smoothMode)layer(0);
   freehand=smoothMode;studioModel=false;picking=false;
-  status=freehand?(expandInk()?"Grid off   ·   First stroke expands this texture to 256 × 256.":"Grid off   ·   Smooth strokes at the current resolution."):"Pixel brush   ·   Grid controls are in Options.";
- }
- private void shapeTools(){
-  for(int i=0;i<PaintStroke.NAMES.length;i++){
-   int id=i+PaintStroke.LINE,a=16+i%3*60,b=191+i/3*38;
-   boolean selected=tool==id&&!picking;
-   boolean hover=hit(a,b,55,33,()->{
-    tool=id;picking=false;studioModel=false;
-    status=PaintStroke.NAMES[id-PaintStroke.LINE]+"   ·   Drag to draw   ·   Hold Ctrl to constrain";
-   });
-   box(a,b,55,33,11,selected?tint(BG,ac,.25f):hover?tint(BTN,ac,.14f):BTN);
-   if(selected||hover)rim(a,b,55,33,11,selected?ac:LINE);
-   stroke(1.65f,selected?ac:TEXT);
-   var symbol=PaintStroke.shape(id,a+17,b+8,a+38,b+25);
-   if(solidShape&&id!=PaintStroke.LINE)g.fill(symbol);else g.draw(symbol);
-  }
-  button("Outline",16,270,85,34,!solidShape,()->solidShape=false);
-  button("Filled",106,270,85,34,solidShape,()->solidShape=true);
+  status=freehand?(expandInk()?"Grid off   ·   First stroke expands this texture to 256 × 256.":"Grid off   ·   Smooth strokes at the current resolution."):"Pixel brush   ·   Toggle Grid beside the brush.";
  }
  private void toolShelf(){
   button("Pixels",16,78,85,30,!smoothInk(),()->drawingMode(false));
   button("Freehand",106,78,85,30,smoothInk(),()->drawingMode(true));
   for(int i=0;i<3;i++){int j=i;button(new String[]{"Pen","Fill","Erase"}[i],16+i*60,114,55,31,i==tool&&!picking,()->{picking=false;tool=j;studioModel=false;});}
-  if(!onEdge()){
-   button("Shapes",16,151,85,32,shapeTray,()->shapeTray=true);
-   button("Options",106,151,85,32,!shapeTray,()->shapeTray=false);
-  }else caption("EDGE OPTIONS",16,176);
-  if(shapeTray&&!onEdge())shapeTools();
-  else{
-   if(smoothInk())caption("SYMMETRY",16,215);
-   else{
-    button(round?"Round":"Square",16,191,85,31,round,()->{round=!round;saveSettings();});
-    button("Grid",106,191,85,31,grid,()->{grid=!grid;saveSettings();});
-   }
-   for(int i=0;i<2;i++){
-    int bit=1<<i;button(i==0?"Left/right":"Up/down",16+90*i,228,85,35,(mirror&bit)!=0,()->mirror^=bit);
-   }
-   button("Flip X",16,270,85,34,false,()->transform(0));
-   button("Flip Y",106,270,85,34,false,()->transform(1));
+  if(!smoothInk()){
+   button(round?"Round":"Square",16,152,85,31,round,()->{round=!round;saveSettings();});
+   button("Grid",106,152,85,31,grid,()->{grid=!grid;saveSettings();});
   }
+  caption("SYMMETRY",16,215);
+  for(int i=0;i<2;i++){
+   int bit=1<<i;button(i==0?"Left/right":"Up/down",16+90*i,228,85,35,(mirror&bit)!=0,()->mirror^=bit);
+  }
+  button("Flip X",16,270,85,34,false,()->transform(0));
+  button("Flip Y",106,270,85,34,false,()->transform(1));
   boolean can=cubeArt();
   caption(can||edgeArt()?"LAYER":"COPY HALF",16,338);
   if(edgeArt()){
@@ -1693,8 +1669,8 @@ public final class Menu extends Screen {
  private boolean over(int a,int b){return !studioModel&&canvas!=null&&a>=239&&a<623&&b>=107&&b<491&&px(a)>=0&&py(b)>=0&&px(a)<canvas.getWidth()&&py(b)<canvas.getHeight();}
  private double drawX(){return smoothInk()?(cursorX-originX())/scale():px(mx)+.5;}
  private double drawY(){return smoothInk()?(cursorY-originY())/scale():py(my)+.5;}
- private void moveGesture(Click click){
-  gesture.move(Math.clamp(drawX(),0.,canvas.getWidth()),Math.clamp(drawY(),0.,canvas.getHeight()),(click.modifiers()&2)!=0);
+ private void moveGesture(){
+  gesture.move(Math.clamp(drawX(),0.,canvas.getWidth()),Math.clamp(drawY(),0.,canvas.getHeight()));
   gesture.paint(canvas);refresh=true;
  }
  private void stroke(int button){
@@ -1759,9 +1735,7 @@ public final class Menu extends Screen {
   }
   if(mirror!=0){stroke(1.35f,ac);if((mirror&1)!=0)g.drawLine(left+wide/2,107,left+wide/2,491);if((mirror&2)!=0)g.drawLine(239,top+high/2,623,top+high/2);}
   if(over(mx,my)&&!panning&&!painting&&playback==null&&tool!=1){
-   if(tool>=PaintStroke.LINE&&!onEdge()){
-    stroke(1.3f,TEXT);g.drawLine(mx-5,my,mx+5,my);g.drawLine(mx,my-5,mx,my+5);
-   }else if(smoothInk()){
+   if(smoothInk()){
     int n=Math.max(3,(int)Math.round(brush*(expandInk()?scale()*w/256:scale())));
     rim(mx-n/2,my-n/2,n,n,n,0xffffffff);
    }else{
@@ -2129,7 +2103,7 @@ public final class Menu extends Screen {
    if((click.modifiers()&1)!=0){panning=true;lastX=mx;lastY=my;return true;}
    prevX=px(mx);prevY=py(my);
    if(click.button()==2||picking){picking=false;tool=0;int sampleColor=onEdge()?Edges.color(sides,prevX,prevY):canvas.getRGB(prevX,prevY);opacity=Math.max(1,sampleColor>>>24);ink=sampleColor|0xff000000;copyHex(ink);return true;}
-   if(!onEdge()&&(smoothInk()||tool>=PaintStroke.LINE)&&!(tool==1&&click.button()==0)){
+   if(smoothInk()&&!(tool==1&&click.button()==0)){
     if(smoothInk()&&expandInk()){
      double z=zoom,ox=panX,oy=panY;
      resizeArt(256);zoom=z;panX=ox;panY=oy;
@@ -2137,9 +2111,9 @@ public final class Menu extends Screen {
     }
     snapshot();
     boolean erase=click.button()==1||tool==2;
-    gesture=new PaintStroke(undo.peek().image(),erase?0:tool,mirror,(opacity<<24)|(ink&0xffffff),
-       smoothInk(),solidShape,erase,brush,drawX(),drawY());
-    painting=true;moveGesture(click);return true;
+    gesture=new PaintStroke(undo.peek().image(),mirror,(opacity<<24)|(ink&0xffffff),
+       erase,brush,drawX(),drawY());
+    painting=true;moveGesture();return true;
    }
    discard=false;snapshot();
    if(tool==1&&click.button()==0){point(prevX,prevY,(opacity<<24)|(ink&0xffffff),true);return true;}
@@ -2190,7 +2164,7 @@ public final class Menu extends Screen {
    if(!smooth||slider==6)advanceDrag(true);
    return true;
   }
-  if(edit&&painting&&gesture!=null)moveGesture(click);
+  if(edit&&painting&&gesture!=null)moveGesture();
   else if(edit&&painting&&over(mx,my))stroke(click.button());return true;
  }
  private boolean moveControl(){
@@ -2201,7 +2175,7 @@ public final class Menu extends Screen {
  }
  public boolean mouseReleased(Click click){
   if(gesture!=null&&painting){
-   pointer(click.x(),click.y());moveGesture(click);gesture=null;painting=false;return true;
+   pointer(click.x(),click.y());moveGesture();gesture=null;painting=false;return true;
   }
   if(turning||panning||drag>=0||slider!=0){pointer(click.x(),click.y());aimX=mx;aimY=my;advanceDrag(true);}
   if(drag>=0){
