@@ -1,4 +1,4 @@
-# VOID 21.1.1
+# VOID 22.0.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one VOID JAR in the mods directory. Skyboxify is optional.
@@ -14,6 +14,12 @@ When the status says Restart, quit Minecraft normally and wait for it to close b
 ### Publishing a release
 
 The numeric GitHub repository ID goes in meta/void-repository.txt. A build without it displays Local build and never looks up an unverified repository. Forks should change this ID to their own before distributing. Bump the version in meta/fabric.mod.json, build and publish a stable release tagged vMAJOR.MINOR.PATCH with the matching VOID-MAJOR.MINOR.PATCH-fabric-1.21.11.jar attached. A commit alone does not trigger an update.
+
+## Freehand and shapes
+
+In Pixel Studio, select Freehand for a smooth round brush without the grid. The first freehand stroke on a smaller square static item or block expands its canvas to 256 × 256 with nearest-neighbor sampling. Undo twice to remove that stroke and restore the old size. Animated frames, interface art and larger canvases keep their resolution. Minecraft still stores the result as pixels. Use Pixels → Options to control the pixel grid and brush shape.
+
+Drag out a line, rectangle, ellipse, triangle, diamond or star. Choose Outline or Filled, adjust the brush width, and hold Ctrl while dragging for equal sides or 45-degree lines. Drag a triangle upward to point it down. Escape cancels a drag. Right drag erases. Shift drag pans. Options includes mirrors and flips. Switch faces on a block to paint only one side. Each new drawing starts in Pixels mode.
 
 ## Pixel Studio drafts
 
@@ -74,7 +80,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find VOID-21.1.1-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find VOID-22.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 
