@@ -21,7 +21,7 @@ final class DotField {
  void pulse(double x,double y){
   times[next]=System.nanoTime();xs[next]=x;ys[next]=y;next=(next+1)%5;moving=true;
  }
- void draw(DrawContext c,int w,int h,double mouseX,double mouseY,int color,long now){
+ void draw(DrawContext c,int w,int h,double mouseX,double mouseY,int color,long now,int opacity){
   if(texture==null||texture.getImage()==null){
    texture=new Panel.Smooth(960,600);MinecraftClient.getInstance().getTextureManager().registerTexture(ID,texture);last=0;
   }
@@ -63,6 +63,6 @@ final class DotField {
     com.mojang.blaze3d.systems.RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getGlTexture(),img,0,0,l,top,right-l,bottom-top,l,top);
    }
   }
-  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,0,0,0f,0f,w,h,960,600,960,600,0xffffffff);
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,0,0,0f,0f,w,h,960,600,960,600,opacity<<24|0xffffff);
  }
 }

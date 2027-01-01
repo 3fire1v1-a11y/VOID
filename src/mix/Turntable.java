@@ -28,7 +28,7 @@ final class Turntable {
  void large(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides){
   detail=new Tile(mesh,key,image,sides,711,129,224,171,129,300,1,321,224,171);
  }
- void draw(DrawContext c,int x,int y,int w,int h,long now){
+ void draw(DrawContext c,int x,int y,int w,int h,long now,int opacity){
   if(detail!=null)tiles.add(detail);
   if(tiles.isEmpty())return;
   int signature=1;
@@ -59,7 +59,7 @@ final class Turntable {
     top=t.top;bottom=t.bottom;c.enableScissor(x,y+h*top/600,x+w,y+h*bottom/600);
    }
    c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+w*t.x/960,y+h*t.y/600,(float)t.u,(float)t.v,
-    Math.max(1,w*t.w/960),Math.max(1,h*t.h/600),t.sw,t.sh,W,H,0xffffffff);
+    Math.max(1,w*t.w/960),Math.max(1,h*t.h/600),t.sw,t.sh,W,H,opacity<<24|0xffffff);
   }
   c.disableScissor();
   if(detail!=null)tiles.removeLast();
