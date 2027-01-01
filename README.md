@@ -1,11 +1,11 @@
-# Helium Textures 23.1.0
+# Helium Textures 23.1.1
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
 
 ## Home and editing
 
-Scroll down from Home to visit Textures, Pixel Studio, Appearance, Game modes, Favorites, Custom skies and Resource packs. Scroll up to return. You can continue at the same pointer position or scroll over a page header. Pause briefly or move the pointer to scroll lists and zoom the canvas normally.
+Press Esc or F8 to close Home. Scroll down from Home to visit Textures, Pixel Studio, Appearance, Game modes, Favorites, Custom skies and Resource packs. Scroll up to return. You can continue at the same pointer position or scroll over a page header. Pause briefly or move the pointer to scroll lists and zoom the canvas normally.
 
 Choose Dark or White in Appearance. The home screen has a reactive dot background and shortcuts to the texture library, game modes and editor. Click the sidebar wordmark to go home. Menu actions are silent.
 
@@ -90,7 +90,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find VOID-23.1.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find VOID-23.1.1-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

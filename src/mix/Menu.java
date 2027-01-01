@@ -505,7 +505,6 @@ public final class Menu extends Screen {
   centered(title,a+w/2,b+h/2+5,14,primary?BG:TEXT,true);
  }
  private void landing(){
-  bars(8,21,15);text("Helium Textures",26,35,16,TEXT,true,166);
   box(220,9,520,40,40,BTN);rim(220,9,520,40,40,LINE);
   String[] names={"Textures","Pixel studio","Appearance","Game modes","Favorites","Skies"};
   Runnable[] links={()->go(0),()->browseMode(0,null),()->go(5),()->nav(1),()->{go(0);openList(2);},()->nav(2)};
@@ -515,13 +514,16 @@ public final class Menu extends Screen {
    if(hover)box(a,12,w,34,34,tint(BTN,TEXT,.09f));
    centered(names[i],a+w/2,34,13,hover?TEXT:DIM,hover);a+=w;
   }
-  pill("Close",874,13,78,32,false,this::close);
   String version=Updates.status.startsWith("Restart")?Updates.status:"v"+Updates.version();
   if(hit(747,11,120,36,()->nav(2)))box(747,11,120,36,36,BTN);
   centered(version,807,34,13,DIM,false);
   int badge=tint(BG,TEXT,.058f);
   box(320,121,320,66,66,badge);rim(320,121,320,66,66,tint(BG,TEXT,.14f));
-  centered("Helium Textures",480,164,30,TEXT,true);
+  String brand="Helium Textures";
+  g.setFont(new Font("Segoe UI",Font.BOLD,30));
+  int start=480-(g.getFontMetrics().stringWidth(brand)+24)/2;
+  bars(start,143,22);
+  text(brand,start+24,164,30,TEXT,true,282);
   centered("Mix your textures.",480,255,48,TEXT,true);
   centered("Paint your own.",480,303,46,tint(BG,TEXT,.56f),true);
   centered("Choose from your resource packs or start with a blank canvas.",480,348,15,DIM,false);
