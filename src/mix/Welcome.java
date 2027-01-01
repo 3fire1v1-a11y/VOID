@@ -14,7 +14,7 @@ import net.minecraft.util.Identifier;
 final class Welcome {
  private static final Identifier ID=Identifier.of("weaponmixer","welcome");
  private static final DateTimeFormatter STAMP=DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy",Locale.ROOT);
- private final BufferedImage image=new BufferedImage(600,180,2);
+ private final BufferedImage image=new BufferedImage(1080,252,2);
  private Panel.Smooth texture;
  private String previous="";
  void draw(DrawContext c,int x,int y,int w,int h,long elapsed,boolean greet,boolean clock,int text,int dim){
@@ -27,18 +27,18 @@ final class Welcome {
   String date=clock?STAMP.format(time):"";
   String key=title+"|"+date+"|"+text+"|"+dim;
   if(texture==null||texture.getImage()==null){
-   texture=new Panel.Smooth(600,180);client.getTextureManager().registerTexture(ID,texture);previous="";
+   texture=new Panel.Smooth(1080,252);client.getTextureManager().registerTexture(ID,texture);previous="";
   }
   if(!key.equals(previous)){
    var g=image.createGraphics();
-   g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,600,180);g.setComposite(AlphaComposite.SrcOver);
+   g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,1080,252);g.setComposite(AlphaComposite.SrcOver);
    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-   g.setFont(Type.face(Font.BOLD,43));
-   double scale=Math.min(1,556./Math.max(1,g.getFontMetrics().stringWidth(message)));
-   g.scale(scale,1);g.setColor(new Color(text,true));g.drawString(title,0,clock?78:106);g.scale(1/scale,1);
-   g.setFont(Type.face(Font.PLAIN,38));g.setColor(new Color(dim,true));g.drawString(date,0,greet?137:106);
+   g.setFont(Type.face(Font.BOLD,68));
+   double scale=Math.min(1,1060./Math.max(1,g.getFontMetrics().stringWidth(message)));
+   g.setFont(g.getFont().deriveFont((float)(68*scale)));g.setColor(new Color(text,true));g.drawString(title,0,clock?98:150);
+   g.setFont(Type.face(Font.PLAIN,55));g.setColor(new Color(dim,true));g.drawString(date,0,greet?204:145);
    g.dispose();Panel.copy(image,texture);previous=key;
   }
-  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x,y,0f,0f,w*150/960,h,600,180,600,180,0xffffffff);
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+w*24/960,y+h*12/600,0f,0f,w*270/960,h*63/600,1080,252,1080,252,0xffffffff);
  }
 }

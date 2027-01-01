@@ -94,7 +94,7 @@ final class SkyView {
    Card card=visible.get(n);
    if(card.job.getNow(null)!=null)
     c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+card.x*w/960,y+card.y*h/600,n%3*W+1f,n/3*H+1f,
-     210*w/960,151*h/600,W-2,H-2,W*3,H*3,alpha<<24|0xffffff);
+     204*w/960,146*h/600,W-2,H-2,W*3,H*3,alpha<<24|0xffffff);
   }
   c.disableScissor();
  }
