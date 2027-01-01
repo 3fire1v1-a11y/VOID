@@ -166,7 +166,7 @@ public final class Menu extends Screen {
   g.setColor(new Color(color,true));g.fillRoundRect(a,b,w,h,radius,radius);
  }
  private void text(String s,int a,int b,int size,int color,boolean bold,int limit){
-  g.setFont(new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size));g.setColor(new Color(color,true));
+  g.setFont(Type.forText(s,bold?Font.BOLD:Font.PLAIN,size));g.setColor(new Color(color,true));
   var fm=g.getFontMetrics();
   if(fm.stringWidth(s)>limit){while(s.length()>1&&fm.stringWidth(s+"…")>limit)s=s.substring(0,s.length()-1);s+="…";}
   g.drawString(s,a,b);
@@ -223,7 +223,7 @@ public final class Menu extends Screen {
   gradient(a,b,w,h,15,tint(bg,0xffffffff,primary?.09f:.026f),bg);
   rim(a,b,w,h,15,hovered&&!primary?tint(bg,ac,.45f):tint(bg,0xffffffff,.09f));
   int size=h<39?15:16;
-  g.setFont(new Font("Segoe UI",Font.BOLD,size));
+  g.setFont(Type.face(Font.BOLD,size));
   int tw=g.getFontMetrics().stringWidth(s);
   int start=a+Math.max(6,(w-tw-(icon<0?0:s.isEmpty()?24:32))/2);
   if(icon>=0){symbol(start,b+(h-24)/2,icon,fg);start+=32;}
@@ -371,8 +371,10 @@ public final class Menu extends Screen {
  private void pickCard(String token){
   String key=texture(token);selectedCard=token;choose(key);
  }
- private record Section(int id,int top,List<String> items){
-  int height(){return ((items.size()+4)/5)*124;}
+ private static final int ROW=216,CARD_HEIGHT=204;
+ private int cols(){return details?2:3;}
+ private record Section(int id,int top,List<String> items,int cols){
+  int height(){return ((items.size()+cols-1)/cols)*ROW;}
  }
  private record Card(int x,int y,int w,String key){}
  private final List<Card> visibleCards=new ArrayList<>();
@@ -398,8 +400,34 @@ public final class Menu extends Screen {
   else if(y+32>modes.to+322)modes.to=y+32-322;
   if(immediate)modes.at=modes.to;
  }
+ // Preserve the visible section and tile when the pack drawer changes the column count.
+ private void resizeGrid(boolean open,String token){
+  if(details==open)return;
+  Section current=sectionAt(cards.pos());
+  if(open&&token!=null){
+   for(var part:sections)if(part.top()<cards.pos()+420&&part.top()+part.height()>cards.pos()&&part.items().contains(token)){
+    current=part;break;
+   }
+  }
+  details=open;sourceList=false;
+  int top=0,anchor=0,last=0;
+  for(int i=0;i<sections.size();i++){
+   Section old=sections.get(i);
+   var section=new Section(old.id(),top,old.items(),cols());
+   sections.set(i,section);
+   if(old==current){
+    int index=token==null?-1:old.items().indexOf(token);
+    if(index<0)index=Math.max(0,cards.pos()-old.top())/ROW*old.cols();
+    anchor=top+(index/cols())*ROW;
+   }
+   last=top;top+=section.height()+42;
+  }
+  cards.limit(Math.max(last,top-42-12-420));
+  cards.at=cards.to=Math.min(cards.max,anchor);
+  syncMode(true);refresh=true;
+ }
  private void switchMode(int index){
-  details=false;focus=0;status="";refresh=true;
+  resizeGrid(false,null);focus=0;status="";refresh=true;
   if(!filter.isEmpty()){filter="";results(true);}
   for(Section part:sections)if(part.id()==index||index==1&&part.id()>=100||index==0&&UiAssets.group(part.id())){
    groupList=part.id()>=100;uiList=UiAssets.group(part.id());
@@ -417,7 +445,7 @@ public final class Menu extends Screen {
   if(n==0)return;
   int i=sections.indexOf(sectionAt((int)cards.to));
   var part=sections.get(Math.clamp(i+n,0,sections.size()-1));
-  details=false;refresh=true;
+  int index=sections.indexOf(part);resizeGrid(false,null);part=sections.get(index);refresh=true;
   cards.to=Math.min(part.top(),cards.max);
   cards.at=Math.clamp(cards.at,cards.to-176,cards.to+176);
  }
@@ -459,7 +487,7 @@ public final class Menu extends Screen {
  }
  private final DotField dots=new DotField();
  private void centered(String label,int cx,int y,int size,int color,boolean bold){
-  g.setFont(new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size));
+  g.setFont(Type.face(bold?Font.BOLD:Font.PLAIN,size));
   int w=g.getFontMetrics().stringWidth(label);
   text(label,cx-w/2,y,size,color,bold,w+4);
  }
@@ -513,7 +541,7 @@ public final class Menu extends Screen {
   int badge=tint(BG,TEXT,.058f);
   box(320,121,320,66,66,badge);rim(320,121,320,66,66,tint(BG,TEXT,.14f));
   String brand="Helium Textures";
-  g.setFont(new Font("Segoe UI",Font.BOLD,30));
+  g.setFont(Type.face(Font.BOLD,30));
   int start=480-(g.getFontMetrics().stringWidth(brand)+24)/2;
   bars(start,143,22);
   text(brand,start+24,164,30,TEXT,true,282);
@@ -563,7 +591,9 @@ public final class Menu extends Screen {
     button(SkyExport.halfK?"512× faces":"Native sky",239,553,151,38,SkyExport.halfK,()->{
      SkyExport.halfK=!SkyExport.halfK;saveSettings();if(lib.get(2)!=null)apply();
     });
-    text(status,405,578,14,DIM,false,510);
+    text(status,404,578,13,DIM,false,364);
+    boolean applied=skyIndex>0&&skyIndex==lib.pick[2];
+    button(applied?"In use":"Use sky",784,553,145,38,!applied,()->useSky(true));
    }else text(status,239,578,15,DIM,false,692);
   }
  }
@@ -586,7 +616,7 @@ public final class Menu extends Screen {
   String wanted=key;
   String match=matches.stream().filter(t->texture(t).equals(wanted)).findFirst().orElse(key);
   if(matches.contains(match)){
-   details=true;pickCard(match);openSources();cards.at=cards.to=Math.min(cards.max,matches.indexOf(match)/5*124);
+   resizeGrid(true,match);pickCard(match);openSources();
   }
  }
  private void collectResults(){
@@ -781,27 +811,29 @@ public final class Menu extends Screen {
   button("ON",704,20,80,40,on,()->useSky(true));
   button("OFF",788,20,80,40,!on,()->useSky(false));
   var matches=filtered();matches.remove(Integer.valueOf(0));
-  hit(239,102,254,43,()->focus=1);box(239,102,254,43,16,CARD);symbol(249,111,13,DIM);
-  text(focus==1?query+"|":query.isEmpty()?"Search skies":query,282,130,15,TEXT,false,166);
-  if(!query.isEmpty())quiet("",6,449,102,42,false,()->{query="";choicesScroll.reset();});
-  choicesScroll.limit(matches.size()*55-375);
-  viewport(158,533);
-  for(int i=choicesScroll.pos()/55;i<matches.size();i++){
-   int id=matches.get(i),b=158+i*55-choicesScroll.pos();if(b>=533)break;
-   boolean over=hit(239,b,253,49,()->{skyIndex=id;status="";});
-   box(239,b,253,49,16,skyIndex==id?tint(BG,TEXT,.15f):over?LINE:CARD);
-   text(skies.get(id).title(),253,b+30,14,skyIndex==id?TEXT:DIM,true,200);
-   if(lib.pick[2]==id)symbol(458,b+13,7,ac);
+  hit(411,18,275,44,()->focus=1);box(411,18,275,44,22,CARD);rim(411,18,275,44,22,focus==1?ac:LINE);
+  symbol(422,28,13,DIM);
+  text(focus==1?query+"|":query.isEmpty()?"Search skies":query,455,46,15,focus==1?TEXT:DIM,false,182);
+  if(!query.isEmpty())quiet("",6,642,19,42,false,()->{query="";choicesScroll.reset();});
+  choicesScroll.limit((matches.size()+2)/3*224-12-436);
+  skyView.begin();
+  viewport(96,532);
+  for(int i=choicesScroll.pos()/224*3;i<matches.size();i++){
+   int id=matches.get(i),a=239+i%3*234,b=96+i/3*224-choicesScroll.pos();if(b>=532)break;
+   var source=skies.get(id);
+   boolean active=lib.pick[2]==id,chosen=skyIndex==id;
+   boolean over=hit(a,b,222,212,()->{skyIndex=id;status=source.title();});
+   box(a,b,222,212,20,chosen?tint(BG,TEXT,.14f):over?LINE:CARD);
+   rim(a,b,222,212,20,chosen?ac:over?DIM:LINE);
+   String message=skyView.add(source,a+6,b+6);
+   if(message!=null)text(message,a+16,b+87,13,DIM,false,189);
+   box(a+1,b+163,220,1,0,LINE);
+   text(source.title(),a+13,b+193,14,TEXT,true,active?168:196);
+   if(active)symbol(a+185,b+175,7,ac);
+
   }
-  endViewport(choicesScroll,498);
+  endViewport(choicesScroll,937);
   if(matches.isEmpty())text("No matching skies",246,200,15,DIM,false,240);
-  var source=skies.size()>1?skies.get(skyIndex):null;
-  skyView.select(source);
-  box(511,102,420,430,22,CARD);rim(511,102,420,430,22,LINE);
-  text(skyView.message(),535,259,15,DIM,false,375);
-  text(source==null?"No sky packs found":source.title(),529,439,18,TEXT,true,384);
-  text(on?"Active   /   "+lib.get(2).title():"Custom skies off",529,474,14,DIM,false,224);
-  button(on&&lib.pick[2]==skyIndex?"In use":"Use sky",774,454,137,42,true,()->useSky(true));
  }
  private void useSky(boolean on){
   if(on&&lib.choices.get(2).size()<=1){status="No sky packs found.";return;}
@@ -959,7 +991,7 @@ public final class Menu extends Screen {
     }
    }else keys=(UiAssets.group(id)?UiAssets.search(id,terms):Catalog.search(id,filter,lib)).stream().filter(this::eligible).toList();
    if(keys.isEmpty())continue;
-   var part=new Section(id,top,keys);
+   var part=new Section(id,top,keys,cols());
    sections.add(part);found.addAll(keys);
    if(id==category||landing<0&&UiAssets.group(category)&&UiAssets.group(id))landing=top;
    top+=part.height()+42;
@@ -990,12 +1022,12 @@ public final class Menu extends Screen {
     return name.equals(q)?0:name.startsWith(q)?1:2;
    }));
    sections.clear();found.clear();found.addAll(ordered);
-   if(!found.isEmpty())sections.add(new Section(18,0,List.copyOf(found)));
-   landing=0;top=((found.size()+4)/5)*124+42;
+   if(!found.isEmpty())sections.add(new Section(18,0,List.copyOf(found),cols()));
+   landing=0;top=((found.size()+cols()-1)/cols())*ROW+42;
   }
   matches=List.copyOf(found);
   int lastStart=sections.isEmpty()?0:sections.getLast().top();
-  cards.limit(Math.max(lastStart,top-42-7-420));
+  cards.limit(Math.max(lastStart,top-42-12-420));
   if(reset||target.isEmpty())cards.at=cards.to=reset?0:Math.max(0,landing);
   syncMode(true);
   if(matches.isEmpty()){viewing=null;clip=null;details=false;return;}
@@ -1272,7 +1304,7 @@ public final class Menu extends Screen {
    if(!details&&(category==3||category==6)&&restrict==null)button("Pack set",693,17,126,42,false,()->weaponPacks(category==3?0:1));
    button("Done",837,17,102,42,false,()->nav(0));
   }
-  if(details)button("Grid",21,554,74,36,false,()->{details=false;sourceList=false;});
+  if(details)button("Grid",21,554,74,36,false,()->resizeGrid(false,null));
   int shift=sidebarSlide.pos(),left=rail(),right=details?684:934;
   if(details)box(692,85,1,451,0,LINE);
   var originalClip=g.getClip();g.clipRect(10,78,165,460);
@@ -1311,14 +1343,16 @@ public final class Menu extends Screen {
     box(left,base-40,right-left-6,1,0,LINE);
     heading(part,left,right,base-13);
    }
-   for(int i=Math.max(0,(117-base)/124)*5;i<part.items().size();i++){
-    int col=i%5,a=left+col*(right-left)/5,tw=left+(col+1)*(right-left)/5-a-6,b=base+i/5*124;
+   int columns=part.cols(),pitch=Math.min(details?216:264,(right-left)/columns);
+   int start=left+(right-left-columns*pitch)/2;
+   for(int i=Math.max(0,(117-base)/ROW)*columns;i<part.items().size();i++){
+    int col=i%columns,a=start+col*pitch+6,tw=pitch-12,b=base+i/columns*ROW;
     if(b>=537)break;
     String token=part.items().get(i),k=texture(token);boolean on=details&&token.equals(selectedCard);
     var entry=creative.entries.get(token);
     String title=entry==null?Catalog.title(k):entry.name();
     visibleCards.add(new Card(a,b,tw,token));
-    boolean hov=hit(a,b,tw,117,()->{details=true;cards.to=cards.at;pickCard(token);openSources();});
+    boolean hov=hit(a,b,tw,CARD_HEIGHT,()->{resizeGrid(true,token);cards.to=cards.at;pickCard(token);openSources();});
    int num=packCounts.computeIfAbsent(k,id->{int n=0;for(var pack:lib.sources)if(Variants.has(pack,id))n++;return n;});
    boolean applied=changed(k);
    String label=restrict!=null?restrict.title():applied?lib.labels.getProperty(k,"Saved art"):"Active packs";
@@ -1326,27 +1360,22 @@ public final class Menu extends Screen {
    var queued=MixDraft.picks.get(k);
    if(queued!=null)label=queued.label();
    if(hov)tip=title+"   ·   "+label+"   ·   "+num+" packs";
-   box(a,b,tw,117,10,on?tint(BG,ac,.13f):hov?LINE:tint(BG,TEXT,.055f));
-   rim(a,b,tw,117,10,on||hov?ac:queued!=null?tint(BG,ac,.38f):LINE);
-   if(on||queued!=null)box(a+11,b,tw-22,3,2,ac);
+   box(a,b,tw,CARD_HEIGHT,20,on?tint(BG,ac,.13f):hov?LINE:tint(BG,TEXT,.055f));
+   rim(a,b,tw,CARD_HEIGHT,20,on||hov?ac:queued!=null?tint(BG,ac,.38f):LINE);
+   box(a+1,b+152,tw-2,1,0,LINE);
    var image=thumb(k);
-   if(UiAssets.gui(k))fit(image,a+9,b+12,tw-18,59);
+   if(UiAssets.gui(k))fit(image,a+14,b+12,tw-28,128);
    else {
     var mesh=model(entry,k,image,null);
-    spin.add(mesh,k,image,mesh==null&&k.startsWith(Catalog.BLOCK)?caps(k,image):null,a+tw/2-35,b+6,70,117,537);
+    spin.add(mesh,k,image,mesh==null&&k.startsWith(Catalog.BLOCK)?caps(k,image):null,a+tw/2-73,b+3,146,117,537);
    }
    if(queued!=null){
     box(a+5,b+6,15,15,15,ac);stroke(1.7f,contrast(ac));
     path(a+8,b+13,a+11,b+16,a+17,b+10);
    }
    if(num>0&&hov)text(""+num,a+tw-22,b+16,11,DIM,false,21);
-   String shortTitle=title;
-   if(details&&tw<120&&k.startsWith(Library.ITEM)&&(part.id()>=3&&part.id()<=6||part.id()==18)){
-    String suffix=" "+(part.id()==18?filter.strip():sectionName(part.id())).toLowerCase(Locale.ROOT);
-    if(title.toLowerCase(Locale.ROOT).endsWith(suffix))shortTitle=title.substring(0,title.length()-suffix.length());
-   }
-   text(shortTitle,a+7,b+91,details?12:13,TEXT,true,tw-13);
-   text(label,a+7,b+108,details?11:12,queued!=null||applied||restrict!=null?ac:DIM,false,tw-13);
+   text(title,a+14,b+174,15,TEXT,true,tw-28);
+   text(label,a+14,b+193,12,queued!=null||applied||restrict!=null?ac:DIM,false,tw-28);
   }
   }
   endViewport(cards,details?685:936);
@@ -1592,7 +1621,7 @@ public final class Menu extends Screen {
   if(hovered&&!disabled||active&&!save)rim(a,b,w,h,h,tint(base,ac,hovered?.76f:.42f));
   int fg=save?contrast(base):disabled?tint(BG,TEXT,.39f):active?tint(ac,TEXT,.33f):TEXT;
   int size=save?(label.length()>13?14:16):w<90?13:14;
-  g.setFont(new Font("Segoe UI",Font.BOLD,size));
+  g.setFont(Type.face(Font.BOLD,size));
   boolean check=save&&label.equals("Save & apply");
   int start=a+Math.max(4,(w-g.getFontMetrics().stringWidth(label)-(check?28:0))/2);
   if(check){symbol(start,b+h/2-12,7,fg);start+=28;}
@@ -1606,7 +1635,7 @@ public final class Menu extends Screen {
   box(215,70,424,466,26,tint(BG,TEXT,.024f));rim(215,70,424,466,26,LINE);
   box(12,542,936,54,24,CARD);
   text("Pixel studio",17,43,24,TEXT,true,155);
-  text("/   "+Catalog.title(artKey),176,42,16,DIM,false,140);
+  text("/   "+Catalog.title(artKey),176,42,14,DIM,false,143);
   boolean confirm=resetUntil>System.currentTimeMillis();
   boolean hoverReset=hit(325,17,152,36,this::resetApplied);
   int warn=TEXT;
@@ -1624,7 +1653,7 @@ public final class Menu extends Screen {
   toolShelf();
   caption(studioModel?"3D PREVIEW":onEdge()?"SIDE PIXELS":cubeArt()?"FACE   /   "+Faces.LABEL[face].toUpperCase(Locale.ROOT):"CANVAS",239,95);
   String info=canvas.getWidth()+" × "+canvas.getHeight()+" px";
-  g.setFont(new Font("Segoe UI",Font.PLAIN,13));
+  g.setFont(Type.face(Font.PLAIN,13));
   text(info,623-g.getFontMetrics().stringWidth(info),95,13,DIM,false,152);
   editor();
   box(21,566,8,8,8,dirty?ac:DIM);
@@ -2042,7 +2071,7 @@ public final class Menu extends Screen {
  }
  private int color(){return new int[]{accent,surface,controls,letters}[colorSlot];}
  private void openList(int k){
-  skyIndex=0;fromWeapons=false;focus=0;selected=k;query="";choicesScroll.reset();status="Select a pack to preview it. Use sky applies it.";
+  skyIndex=0;fromWeapons=false;focus=0;selected=k;query="";choicesScroll.reset();status="Pick a sky, then choose Use sky.";
  }
  private void resetMix(){
   if(System.currentTimeMillis()>deadline)taps=0;
@@ -2143,7 +2172,7 @@ public final class Menu extends Screen {
   sectionUntil=0;
   dots.pulse(click.x(),click.y());
   if(page==3&&click.button()==1&&pending==null&&my>=117&&my<537){
-   for(var card:visibleCards)if(mx>=card.x()&&mx<card.x()+card.w()&&my>=card.y()&&my<card.y()+117){
+   for(var card:visibleCards)if(mx>=card.x()&&mx<card.x()+card.w()&&my>=card.y()&&my<card.y()+CARD_HEIGHT){
     String key=texture(card.key());
     toggleOverride(key);
     return true;

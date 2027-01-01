@@ -11,28 +11,30 @@ import net.minecraft.util.Identifier;
 
 // Use the same six faces as Dome, looking slightly above the horizon.
 final class SkyView {
- private static final int W=640,H=456,N=2048;
+ private static final int W=320,H=230,N=1024;
  private static final Identifier ID=Identifier.of("weaponmixer","sky_view");
- private final BufferedImage screen=new BufferedImage(W,H,2);
+ // Decode at most two sky packs at once. Only visible cards have GPU slots.
+ private static final java.util.concurrent.ExecutorService LOAD=java.util.concurrent.Executors.newFixedThreadPool(2,
+  Thread.ofPlatform().daemon().name("Helium sky preview ",0).factory());
+ private record Key(Library.Source pack,String path){}
+ private record Card(int x,int y,CompletableFuture<int[]> job){}
+ private final java.util.LinkedHashMap<Key,CompletableFuture<int[]>> cache=new java.util.LinkedHashMap<>(16,.75f,true);
+ private final java.util.ArrayList<Card> visible=new java.util.ArrayList<>();
+ private final BufferedImage screen=new BufferedImage(W*3,H*3,2);
  private Panel.Smooth texture;
- private Library.Source pack;
- private CompletableFuture<int[]> job;
- private int[] panorama;
  private long last;
- private boolean night;
- void select(Library.Source next){
+ private int baked;
+ void begin(){visible.clear();}
+ String add(Library.Source source,int x,int y){
   var world=MinecraftClient.getInstance().world;
-  boolean dark=world!=null&&Math.floorMod(world.getTimeOfDay(),24000L)>=13000;
-  if(next==pack&&night==dark)return;
-  pack=next;night=dark;panorama=null;last=0;
-  if(job!=null)job.cancel(false);
-  job=null;
-  if(next==null)return;
-  String key=next.sky[dark?1:0];
-  String path=key!=null?key:next.sky[dark?0:1];
-  if(path!=null)job=CompletableFuture.supplyAsync(()->project(next,path));
+  int phase=world!=null&&Math.floorMod(world.getTimeOfDay(),24000L)>=13000?1:0;
+  String path=source.sky[phase]!=null?source.sky[phase]:source.sky[1-phase];
+  if(path==null)return "Preview unavailable";
+  var job=cache.computeIfAbsent(new Key(source,path),key->CompletableFuture.supplyAsync(()->project(key.pack(),key.path()),LOAD));
+  while(cache.size()>15)cache.pollFirstEntry().getValue().cancel(false);
+  visible.add(new Card(x-105,y,job));
+  return job.isDone()&&job.getNow(null)==null?"Preview unavailable":"Loading sky…";
  }
- String message(){return pack==null?"Add a sky pack to resourcepacks":job==null?"No skybox preview available":"Loading panorama…";}
  private static int[] project(Library.Source pack,String key){
   try(var stream=new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(pack.read(key)))){
    var reader=ImageIO.getImageReadersByFormatName("png").next();
@@ -63,25 +65,37 @@ final class SkyView {
   }catch(Exception e){return null;}
  }
  void draw(DrawContext c,int x,int y,int w,int h,long now,int alpha){
-  if(job==null||!job.isDone())return;
-  panorama=job.getNow(null);
-  if(panorama==null){job=null;return;}
+  if(visible.isEmpty())return;
   if(texture==null||texture.getImage()==null){
-   texture=new Panel.Smooth(W,H);MinecraftClient.getInstance().getTextureManager().registerTexture(ID,texture);last=0;
+   texture=new Panel.Smooth(W*3,H*3);MinecraftClient.getInstance().getTextureManager().registerTexture(ID,texture);last=0;
   }
-  if(now-last>16666666L){
-   int[] pixels=((DataBufferInt)screen.getRaster().getDataBuffer()).getData();
+  int signature=1;
+  for(var card:visible)signature=31*signature+System.identityHashCode(card.job.getNow(null));
+  if(now-last>33333333L||baked!=signature){
+   var pixels=((DataBufferInt)screen.getRaster().getDataBuffer()).getData();
    double angle=now%24000000000L*N/24000000000.;
    for(int i=0;i<W;i++){
     double dx=(i-W*.5)*2.1/W,k=1/Math.sqrt(1+dx*dx);
     int column=(int)(N+angle+Math.atan(dx)*N/(2*Math.PI))%N;
-    for(int j=0;j<H;j++){
-     int row=(int)(H*.84+(j-H*.84)*k);
-     pixels[j*W+i]=panorama[row*N+column];
+    for(int n=0;n<visible.size();n++){
+     int[] panorama=visible.get(n).job.getNow(null);if(panorama==null)continue;
+     int out=n/3*H*3*W+n%3*W+i;
+     for(int j=0;j<H;j++,out+=3*W){
+      int row=(int)(H*.84+(j-H*.84)*k);
+      int dxEdge=Math.max(0,19-Math.min(i,W-1-i)),dyEdge=Math.max(0,19-Math.min(j,H-1-j));
+      pixels[out]=dxEdge*dxEdge+dyEdge*dyEdge>361?0:panorama[row*N+column]|0xff000000;
+     }
     }
    }
-   Panel.copy(screen,texture);last=now;
+   Panel.copy(screen,texture);last=now;baked=signature;
   }
-  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+422*w/960,y+118*h/600,0f,0f,388*w/960,288*h/600,W,H,W,H,alpha<<24|0xffffff);
+  c.enableScissor(x,y+96*h/600,x+w,y+532*h/600);
+  for(int n=0;n<visible.size();n++){
+   Card card=visible.get(n);
+   if(card.job.getNow(null)!=null)
+    c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+card.x*w/960,y+card.y*h/600,n%3*W+1f,n/3*H+1f,
+     210*w/960,151*h/600,W-2,H-2,W*3,H*3,alpha<<24|0xffffff);
+  }
+  c.disableScissor();
  }
 }

@@ -33,10 +33,10 @@ final class Welcome {
    var g=image.createGraphics();
    g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,600,180);g.setComposite(AlphaComposite.SrcOver);
    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-   g.setFont(new Font("Segoe UI",Font.BOLD,43));
+   g.setFont(Type.face(Font.BOLD,43));
    double scale=Math.min(1,556./Math.max(1,g.getFontMetrics().stringWidth(message)));
    g.scale(scale,1);g.setColor(new Color(text,true));g.drawString(title,0,clock?78:106);g.scale(1/scale,1);
-   g.setFont(new Font("Segoe UI",Font.PLAIN,38));g.setColor(new Color(dim,true));g.drawString(date,0,greet?137:106);
+   g.setFont(Type.face(Font.PLAIN,38));g.setColor(new Color(dim,true));g.drawString(date,0,greet?137:106);
    g.dispose();Panel.copy(image,texture);previous=key;
   }
   c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x,y,0f,0f,w*150/960,h,600,180,600,180,0xffffffff);

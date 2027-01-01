@@ -10,7 +10,7 @@ import net.minecraft.util.Identifier;
 
 // One shared, bounded texture for the visible cards, independent of the menu resolution.
 final class Turntable {
- private static final int CELL=80, W=9*CELL, H=4*CELL+180;
+ private static final int CELL=152, W=4*CELL, H=4*CELL+180;
  private static final Identifier ID=Identifier.of("weaponmixer","turntable");
  private static final BufferedImage atlas=new BufferedImage(W,H,BufferedImage.TYPE_INT_ARGB);
  private static Panel.Smooth texture;
@@ -23,10 +23,10 @@ final class Turntable {
  void clear(){tiles.clear();detail=null;}
  void add(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides,int x,int y,int size,int top,int bottom){
   int i=tiles.size();
-  if(image!=null&&i<36)tiles.add(new Tile(mesh,key,image,sides,x,y,size,size,top,bottom,i%9*CELL+1,i/9*CELL+1,CELL-2,CELL-2));
+  if(image!=null&&i<16)tiles.add(new Tile(mesh,key,image,sides,x,y,size,size,top,bottom,i%4*CELL+1,i/4*CELL+1,CELL-2,CELL-2));
  }
  void large(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides){
-  detail=new Tile(mesh,key,image,sides,711,129,224,171,129,300,1,321,224,171);
+  detail=new Tile(mesh,key,image,sides,711,129,224,171,129,300,1,4*CELL+1,224,171);
  }
  void draw(DrawContext c,int x,int y,int w,int h,long now,int opacity){
   if(detail!=null)tiles.add(detail);

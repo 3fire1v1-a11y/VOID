@@ -1,12 +1,14 @@
-# Helium Textures 2.0.0
+# Helium Textures 2.1.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
 
+The menu bundles Poppins Regular and SemiBold. Copyright 2020 The Poppins Project Authors. See [the SIL Open Font License](meta/fonts/OFL.txt).
+
 ## Home and editing
 
 The grid uses a 3840 × 2160 interface surface. Appearance controls the typed username greeting and local 24-hour clock independently. Those details are drawn locally on Home.
-Select a pack in Custom skies to preview its rotating skybox. ON or Use sky applies it. OFF returns to the active pack stack. The preview uses a day or night layer and does not simulate shader effects, terrain, or all Skyboxify weather rules.
+Custom skies shows six rotating previews at a time. Scroll for more and select a pack. ON or Use sky applies it. OFF returns to the active pack stack. The preview uses a day or night layer and does not simulate shader effects, terrain, or all Skyboxify weather rules.
 
 Drag any top tab onto another position to change the navigation and scroll order. Helium remembers it between sessions.
 In Textures, drag a source onto the preview to queue a change. In Pixel Studio, switch to 3D and drag a source onto the model to replace the current drawing. Undo restores the previous draft. Save & apply commits the edit.
@@ -49,7 +51,7 @@ Save & apply writes a PNG and Minecraft animation metadata. Existing animation s
 
 ## Texture previews
 
-Select a card to open its sources immediately. Click a source to queue it. The grid, source list and enlarged preview spin automatically. UI sprites stay flat. Creative block previews use the active Minecraft inventory model, with the selected source's textures mapped onto its faces. Stairs, slabs, fences and other items sharing one sprite stay separate in search. Choosing a texture still affects all models using that sprite. Inactive packs supply textures only. Special renderers and unsupported models use simplified previews. Manual rotation is available in Pixel Studio's 3D view. No ground effect is left on close.
+Textures shows three columns of large previews. Select a card for a two-column grid beside the pack chooser. Grid restores all three columns. Click a source to queue it. The grid, source list and enlarged preview spin automatically. UI sprites stay flat. Creative block previews use the active Minecraft inventory model, with the selected source's textures mapped onto its faces. Stairs, slabs, fences and other items sharing one sprite stay separate in search. Choosing a texture still affects all models using that sprite. Inactive packs supply textures only. Special renderers and unsupported models use simplified previews. Manual rotation is available in Pixel Studio's 3D view. No ground effect is left on close.
 
 ## Quick find
 
@@ -96,7 +98,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find Helium-Textures-2.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find Helium-Textures-2.1.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 
