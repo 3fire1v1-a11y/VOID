@@ -31,8 +31,9 @@ public final class Menu extends Screen {
  public Menu(Screen back){super(Text.literal("Helium Textures"));parent=back;Updates.open();}
  protected void init(){
   
-  double scale=Math.min(width/990.,height/635.);
-  ww=(int)(960*scale);hh=(int)(600*scale);x=(width-ww)/2;y=(height-hh)/2;refresh=true;
+  double scale=Math.min(width/984.,height/674.);
+  ww=(int)(960*scale);hh=(int)(600*scale);x=(width-ww)/2;
+  y=(height-hh+hh/10)/2;refresh=true;
   settings();
   if(lib==null&&pending==null)scan();
  }
@@ -218,7 +219,7 @@ public final class Menu extends Screen {
   action(s,-1,a,b,w,h,primary,fn);
  }
  private void action(String s,int icon,int a,int b,int w,int h,boolean primary,Runnable fn){
-  if(selected<0&&(page==1&&canvas!=null||page==0||page>=3)){studioButton(s,a,b,w,h,primary,fn);return;}
+  if(icon<0||selected<0&&(page==1&&canvas!=null||page==0||page>=3)){studioButton(s,a,b,w,h,primary,fn);return;}
   boolean hovered=hit(a,b,w,h,fn);
   int bg=primary?ac:BTN;
   if(hovered)bg=tint(bg,contrast(bg),primary?.07f:.10f);
@@ -295,11 +296,7 @@ public final class Menu extends Screen {
   gradient(a,b,w,h,radius,tint(BG,ac,.038f),BG);
   rim(a,b,w,h,radius,LINE);
  }
- private void mark(int a,int b,int w,int h){
-  if(w<110){bars(a+w/2-9,b+h/2-10,20);return;}
-  bars(17,34,16);text("Helium Textures",36,49,18,TEXT,true,165);
-  hit(12,18,184,54,()->go(6));
- }
+
  private void bars(int a,int b,int h){
   int w=Math.max(2,h/12);box(a,b,w,h,0,TEXT);box(a+w*3,b,w,h,0,TEXT);
  }
@@ -308,7 +305,7 @@ public final class Menu extends Screen {
   hits.clear();
   int h=HEIGHT[resolution],w=h*16/9;
   if(screen==null||screen.getHeight()!=h)screen=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
-  g=screen.createGraphics();g.scale(w/960.,h/600.);
+  g=screen.createGraphics();g.scale(w/960.,h/660.);
   g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
   g.setRenderingHint(RenderingHints.KEY_RENDERING,RenderingHints.VALUE_RENDER_QUALITY);
   BG=surface;BTN=controls;
@@ -316,9 +313,11 @@ public final class Menu extends Screen {
   DIM=tint(TEXT,BG,.30f);LINE=tint(BG,TEXT,.135f);CARD=tint(BG,TEXT,.055f);
   g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
   g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-  g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,960,600);g.setComposite(AlphaComposite.SrcOver);
+  g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,960,660);g.setComposite(AlphaComposite.SrcOver);
   float phase=(System.nanoTime()/1e9*speed%1<0?0:(float)(System.nanoTime()/1e9*speed%1));
   ac=chroma?Color.HSBtoRGB(phase,.48f,1):accent;
+  g.translate(-inset(),60);
+  if(lib!=null&&pending==null)navigation();
   if(page==6&&lib!=null&&pending==null){landing();g.dispose();return;}
   if(page==3&&lib!=null&&pending==null){library();g.dispose();return;}
 
@@ -484,13 +483,6 @@ public final class Menu extends Screen {
  private void go(int dest){
   packsScroll.reset();packQuery="";nav(dest);status="";
  }
- private void sideEntry(int y,String label,int icon,boolean active,Runnable fn){
-  boolean hover=hit(13,y,180,42,fn);
-  if(active||hover)box(13,y,180,42,13,active?tint(BG,ac,.17f):tint(BG,TEXT,.08f));
-  if(active)box(13,y+10,3,22,3,ac);
-  int col=active?ac:hover?TEXT:DIM;
-  symbol(27,y+9,icon,col);text(label,63,y+27,16,col,active,127);
- }
  private final DotField dots=new DotField();
  private void centered(String label,int cx,int y,int size,int color,boolean bold){
   g.setFont(new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size));
@@ -504,19 +496,37 @@ public final class Menu extends Screen {
   rim(a,b,w,h,h,over?TEXT:primary?base:LINE);
   centered(title,a+w/2,b+h/2+5,14,primary?BG:TEXT,true);
  }
- private void landing(){
-  box(220,9,520,40,40,BTN);rim(220,9,520,40,40,LINE);
-  String[] names={"Textures","Pixel studio","Appearance","Game modes","Favorites","Skies"};
-  Runnable[] links={()->go(0),()->browseMode(0,null),()->go(5),()->nav(1),()->{go(0);openList(2);},()->nav(2)};
-  int a=225;int[] widths={78,92,103,100,82,55},order={1,3,5,0,2,4};
-  for(int i=0;i<names.length;i++){
-   int w=widths[i];boolean hover=hit(a,12,w,34,links[order[i]]);
-   if(hover)box(a,12,w,34,34,tint(BTN,TEXT,.09f));
-   centered(names[i],a+w/2,34,13,hover?TEXT:DIM,hover);a+=w;
+ // Center the narrower lists and settings using the same offset for drawing and input.
+ private int inset(){
+  return pending==null&&!dashboard()&&(selected>=0||page==0||page==2||page==4||page==5)?105:0;
+ }
+ private void navigation(){
+  int origin=inset();
+  clipTop=-60;
+  int[] ids={6,3,1,2,0,5,7,4};
+  String[] names={"Home","Textures","Pixel studio","Appearance","Game modes","Favorites","Skies","Packs"};
+  int[] widths={64,78,94,104,104,84,58,66};
+  int a=origin+154;
+  box(a-5,-52,662,44,44,BTN);rim(a-5,-52,662,44,44,LINE);
+  for(int i=0;i<ids.length;i++){
+   int id=ids[i],w=widths[i];
+   boolean active=SECTIONS[section()]==id;
+   boolean hover=hit(a,-47,w,34,()->{
+    if(page==1&&playback!=null)playStrip();
+    if(id==3)browseMode(0,null);
+    else if(id==7){go(0);openList(2);}
+    else go(id);
+   });
+   if(active||hover)box(a,-47,w,34,34,active?TEXT:tint(BTN,TEXT,.09f));
+   centered(names[i],a+w/2,-25,13,active?BG:hover?TEXT:DIM,active);
+   a+=w;
   }
-  String version=Updates.status.startsWith("Restart")?Updates.status:"v"+Updates.version();
-  if(hit(747,11,120,36,()->nav(2)))box(747,11,120,36,36,BTN);
-  centered(version,807,34,13,DIM,false);
+  if(Updates.status.startsWith("Restart")&&page!=2)
+   pill(Updates.status,origin+816,-47,141,34,false,()->nav(2));
+  clipTop=0;
+ }
+ private void landing(){
+  Runnable[] links={()->go(0),()->browseMode(0,null),()->go(5),()->nav(1),()->{go(0);openList(2);},()->nav(2)};
   int badge=tint(BG,TEXT,.058f);
   box(320,121,320,66,66,badge);rim(320,121,320,66,66,tint(BG,TEXT,.14f));
   String brand="Helium Textures";
@@ -543,32 +553,10 @@ public final class Menu extends Screen {
    text(labels[i],left+16,527,13,over?TEXT:DIM,false,125);
   }
  }
- private void sidebar(){
-  box(2,2,205,596,24,tint(BG,TEXT,.025f));box(180,2,27,596,0,tint(BG,TEXT,.025f));
-  box(207,2,1,596,0,LINE);
-  mark(43,15,113,62);
-  text("LIBRARY",27,107,12,DIM,true,140);
-  sideEntry(119,"Game modes",9,page==0&&selected<0,()->{columns=false;modeGrid=false;go(0);saveSettings();});
-  sideEntry(164,"Textures",14,false,()->browseMode(0,null));
-  sideEntry(209,"Favorites",17,page==5,()->go(5));
-  box(23,269,158,1,0,LINE);
-  sideEntry(286,"Pixel studio"+(dirty||!drafts.isEmpty()?" *":""),3,page==1,()->nav(1));
-  sideEntry(331,"Custom skies",1,selected==2,()->{nav(0);openList(2);});
-  sideEntry(376,"Appearance",2,page==2,()->nav(2));
-  box(23,492,158,1,0,LINE);
-  text("Version  "+Updates.version(),24,480,12,DIM,true,159);
-  text("Auto-update",24,526,14,TEXT,true,104);
-  toggleSwitch(130,504,Updates.enabled,Updates::toggle);
-  if(Updates.enabled)button(Updates.status,22,545,163,34,false,Updates::check);
-  else text("Updates off",24,567,13,DIM,false,157);
-
- }
  private void workbench(){
-  box(0,0,960,600,26,LINE);box(2,2,956,596,24,BG);
-  if(page==1&&selected<0)toolShelf();else sidebar();
   String title=selected>=0?new String[]{"Sword packs","Spear packs","Custom skies"}[selected]:switch(page){case 1->"Pixel studio";case 2->"Appearance";case 4->"Sources";case 5->"Favorites";default->"Game modes";};
   if(page==0&&selected<0)title=reviewing?"Review":packQuery.isBlank()?"Game modes":"Quick find";
-  text(title,235,49,23,TEXT,true,164);
+  text(title,235,49,24,TEXT,true,166);
   if(selected<0&&(page==0||page>=4)){
    int a=403;
    if(!packQuery.isEmpty())hit(843,20,40,40,()->{clearFind();packsScroll.reset();});
@@ -577,8 +565,16 @@ public final class Menu extends Screen {
    text(focus==5?packQuery+"|":packQuery.isEmpty()?prompt:packQuery,a+46,46,15,focus==5?TEXT:DIM,false,381);
    if(focus!=5&&packQuery.isEmpty())text("Ctrl+K",822,46,13,DIM,true,60);else if(!packQuery.isEmpty())symbol(851,28,6,DIM);
   }
-  if(page==1&&selected<0)button("Back",837,24,94,40,false,this::close);
-  else quiet("",6,894,20,47,false,this::close);
+  if(page==2&&selected<0){
+   box(414,6,516,68,24,CARD);rim(414,6,516,68,24,LINE);
+   text("Updates",431,32,16,TEXT,true,83);
+   text("v"+Updates.version(),510,32,13,DIM,false,88);
+   text(Updates.status,431,56,13,DIM,false,177);
+   text("Auto-update",617,45,14,TEXT,true,98);
+   toggleSwitch(714,27,Updates.enabled,Updates::toggle);
+   pill("Check now",783,21,130,38,true,Updates::manual);
+  }
+  if(selected>=0)quiet("",6,894,20,47,false,this::close);
   box(231,82,702,1,0,LINE);
   if(lib==null){text(status,239,160,17,DIM,false,680);return;}
   if(selected>=0)list();
@@ -1190,12 +1186,12 @@ public final class Menu extends Screen {
  }
  void animatePreview(long now){
   if(sourceList||page!=3||!details||matches.isEmpty()||screen==null||clip==null||viewing==null||!clip.advance(now)||pending!=null||refresh)return;
-  g=screen.createGraphics();g.scale(screen.getWidth()/960.,screen.getHeight()/600.);
+  g=screen.createGraphics();g.scale(screen.getWidth()/960.,screen.getHeight()/660.);g.translate(0,60);
   g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
   g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
   g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
   g.clipRect(710,130,226,170);previewImage();g.setClip(null);timelineBar();g.dispose();
-  Panel.update(screen,709,129,228,172);Panel.update(screen,652,550,235,44);
+  Panel.update(screen,709,189,228,172);Panel.update(screen,652,610,235,44);
  }
  private BufferedImage saveSheet(){
   if(editingClip==null)return sides==null?canvas:sides[0];
@@ -1228,7 +1224,7 @@ public final class Menu extends Screen {
   text(queued>0?queued+" pending":used+" / "+part.items().size()+" changed",right-151,baseline,13,ac,true,147);
  }
  private void library(){
-  frame(2,2,956,596,16);box(4,4,952,63,12,tint(BG,TEXT,.035f));
+  box(12,9,936,53,28,CARD);
   box(18,68,924,1,0,LINE);
   text(motionOnly?"Animations":"Textures",24,47,23,TEXT,true,160);
   int searchWidth=filter.isEmpty()?355:286;
@@ -1249,7 +1245,7 @@ public final class Menu extends Screen {
   int shift=sidebarSlide.pos(),left=rail(),right=details?684:934;
   if(details)box(692,85,1,451,0,LINE);
   var originalClip=g.getClip();g.clipRect(10,78,165,460);
-  box(12-shift,80,151,455,9,tint(BG,TEXT,.026f));box(171-shift,85,1,451,0,LINE);
+  box(12-shift,80,151,455,22,CARD);rim(12-shift,80,151,455,22,LINE);
   int rows=sidebarRows();
   modes.limit(rows*32-322);
   for(int i=-3;i<rows;i++){
@@ -1561,8 +1557,8 @@ public final class Menu extends Screen {
   boolean disabled=page==1&&(label.equals("Undo")&&undo.isEmpty()||label.equals("Redo")&&redo.isEmpty());
   int base=save?ac:active?tint(BG,ac,.24f):BTN;
   if(hovered&&!disabled)base=tint(base,save?contrast(base):ac,.11f);
-  box(a,b,w,h,Math.min(h,24),base);
-  if(hovered&&!disabled||active&&!save)rim(a,b,w,h,Math.min(h,24),tint(base,ac,hovered?.76f:.42f));
+  box(a,b,w,h,h,base);
+  if(hovered&&!disabled||active&&!save)rim(a,b,w,h,h,tint(base,ac,hovered?.76f:.42f));
   int fg=save?contrast(base):disabled?tint(BG,TEXT,.39f):active?tint(ac,TEXT,.33f):TEXT;
   int size=save?(label.length()>13?14:16):w<90?13:14;
   g.setFont(new Font("Segoe UI",Font.BOLD,size));
@@ -1574,15 +1570,12 @@ public final class Menu extends Screen {
  private void caption(String title,int x,int y){text(title,x,y,12,DIM,true,200);}
  private void studio(){
   DIM=tint(BG,TEXT,.64f);LINE=tint(BG,TEXT,.115f);
-  int panel=tint(BG,TEXT,.031f);
-  box(0,0,960,600,34,panel);
-  box(207,70,439,471,0,BG);
-  box(207,70,1,471,0,LINE);box(645,70,1,471,0,LINE);
-  box(1,69,958,1,0,LINE);box(1,540,958,1,0,LINE);
-  rim(1,1,958,598,34,LINE);
-  mark(20,10,89,49);box(119,20,1,30,0,LINE);
-  text("Pixel studio",136,42,20,TEXT,true,124);
-  text("/   "+Catalog.title(artKey),267,41,15,DIM,false,208);
+  box(5,70,199,466,26,CARD);rim(5,70,199,466,26,LINE);
+  box(650,70,306,466,26,CARD);rim(650,70,306,466,26,LINE);
+  box(215,70,424,466,26,tint(BG,TEXT,.024f));rim(215,70,424,466,26,LINE);
+  box(12,542,936,54,24,CARD);
+  text("Pixel studio",17,43,24,TEXT,true,155);
+  text("/   "+Catalog.title(artKey),176,42,16,DIM,false,298);
   button("Paint",487,17,75,36,!studioModel,()->setModel(false));
   button("3D",566,17,60,36,studioModel,()->setModel(true));
   if(editingClip!=null)button(still?"Restore":"Still",630,17,91,36,still,this::toggleStill);
@@ -1928,7 +1921,7 @@ public final class Menu extends Screen {
   text("Render quality",258,323,18,TEXT,true,262);
   for(int i=0;i<3;i++){int j=i;button(QUALITY[i],258+103*i,343,96,39,resolution==i,()->quality(j));}
   text("Layout",593,323,18,TEXT,true,168);
-  button("Sidebar",592,343,153,39,!columns,()->layout(0));
+  button("Grid",592,343,153,39,!columns,()->layout(0));
   button("ClickGUI",754,343,155,39,columns,()->layout(1));
   box(239,414,692,119,18,CARD);rim(239,414,692,119,18,LINE);
   t("Chroma wave",258,450,17,TEXT);toggleSwitch(404,429,chroma,()->{chroma=!chroma;saveSettings();});
@@ -2006,7 +1999,7 @@ public final class Menu extends Screen {
  private void dashboardUi(float phase){
   frame(10,76,940,74,22);
   box(11,77,136,72,21,BG);box(120,77,27,72,0,BG);
-  mark(28,85,102,56);
+  text("Game modes",26,120,18,TEXT,true,135);
   text(status,166,119,15,DIM,false,440);
   quiet(taps>0?"Reset "+taps+"/3":"Reset",8,622,92,124,false,this::resetMix);
   button(MixDraft.picks.isEmpty()?"Apply mix":"Save ("+MixDraft.picks.size()+")",750,90,135,46,true,this::saveMix);
@@ -2146,7 +2139,7 @@ public final class Menu extends Screen {
  }
  private void pointer(double a,double b){
   int u=mx,v=my;
-  cursorX=(a-x)*960/ww;cursorY=(b-y)*600/hh;
+  cursorX=(a-x)*960/ww+inset();cursorY=(b-y)*600/hh;
   mx=(int)Math.floor(cursorX);my=(int)Math.floor(cursorY);
   if(page==1&&canvas!=null&&smoothInk()&&(over(mx,my)||over(u,v))&&(u!=mx||v!=my))refresh=true;
   if(mx!=u||my!=v){
@@ -2163,7 +2156,7 @@ public final class Menu extends Screen {
   pointer(click.x(),click.y());smoothX=aimX=mx;smoothY=aimY=my;dragTime=System.nanoTime();painting=false;refresh=true;focus=0;binding=false;
   if(page==1&&(my<551||my>590||mx<(dirty?522:637)||mx>=(dirty?640:755)))resetUntil=0;
   sectionUntil=0;
-  if(page==6)dots.pulse(click.x(),click.y());
+  dots.pulse(click.x(),click.y());
   if(page==3&&click.button()==1&&pending==null&&my>=117&&my<537){
    for(var card:visibleCards)if(mx>=card.x()&&mx<card.x()+card.w()&&my>=card.y()&&my<card.y()+117){
     String key=texture(card.key());
@@ -2216,7 +2209,7 @@ public final class Menu extends Screen {
   int col=(ac&0xffffff)|(Math.round(198*(1-t)*(1-t))<<24);
   for(int i=0;i<8;i++){
    double a=i*Math.PI/4,d=6+18*(1-(1-t)*(1-t));
-   int u=x+(int)((burstX+Math.cos(a)*d)*ww/960),v=y+(int)((burstY+Math.sin(a)*d)*hh/600);
+   int u=x+(int)((burstX-inset()+Math.cos(a)*d)*ww/960),v=y+(int)((burstY+Math.sin(a)*d)*hh/600);
    int n=Math.max(1,ww/400);
    c.fill(u,v,u+n,v+n,col);
   }
@@ -2281,7 +2274,7 @@ public final class Menu extends Screen {
  private boolean sectionWheel(double v){
   long now=System.nanoTime();
   boolean chain=now<sectionUntil&&Math.hypot(mx-wheelX,my-wheelY)<18;
-  boolean outside=mx<0||mx>=960||my<70||my>=600;
+  boolean outside=mx<inset()||mx>=960+inset()||my<70||my>=600;
   boolean free=page==6||page==2||page==0&&selected<0&&!reviewing&&packQuery.isBlank()
     ||page==5&&!favoritePacks||page==1&&(mx<239||mx>=623||my<107||my>=491);
   if(!chain&&!outside&&!free)return false;
@@ -2329,7 +2322,7 @@ public final class Menu extends Screen {
   int layout=page==0?(modeGrid?3:columns?1:0):0;
   return page*100+10*(selected+1)+layout+(page==5&&favoritePacks?1:0);
  }
- private int lastView=-1;
+ private int lastView=-1,renderInset;
  private long entered,leaving;
  private int lastSection;
  private boolean switching;
@@ -2358,21 +2351,21 @@ public final class Menu extends Screen {
   if(resetUntil>0&&System.currentTimeMillis()>resetUntil){resetUntil=0;refresh=true;}
   if(taps>0&&System.currentTimeMillis()>deadline){taps=0;refresh=true;}
   if(!switching&&(refresh||(chroma&&page!=3&&now-last>(resolution==2?125000000L:80000000L)))){
-   drawUi();Panel.upload(screen);if(entered==now)entered=System.nanoTime();refresh=false;last=now;
+   renderInset=inset();drawUi();Panel.upload(screen);if(entered==now)entered=System.nanoTime();refresh=false;last=now;
   }
   if(!switching)animatePreview(now);
   {
    int light=light(now);
    float fade=1-light/255f;
-   boolean landing=lastView==600&&pending==null;
-   int shade=dashboard()?147:153;
-   c.fill(0,0,width,height,landing?BG:(shade+Math.round((255-shade)*fade))<<24|tint(0xff05080e,BG,fade)&0xffffff);
-   if(landing)dots.draw(c,width,height,x+mx*ww/960.,y+my*hh/600.,TEXT,now,light);
+   c.fill(0,0,width,height,BG);
+   dots.draw(c,width,height,client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()),TEXT,now,255);
+   int top=hh/10,tw=screen.getWidth(),th=screen.getHeight(),header=th/11;
+   c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y-top,0f,0f,ww,top,tw,header,tw,th,0xffffffff);
    float lift=direction*(switching?-1:1)*height*.047f*fade*fade;
    var matrix=c.getMatrices();matrix.pushMatrix();
    matrix.translate(0,lift);
-   c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y,0f,0f,ww,hh,screen.getWidth(),screen.getHeight(),screen.getWidth(),screen.getHeight(),light<<24|0xffffff);
-   if(pending==null)spin.draw(c,x,y,ww,hh,now,light);
+   c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y,0f,(float)header,ww,hh,tw,th-header,tw,th,light<<24|0xffffff);
+   if(pending==null)spin.draw(c,x-(int)Math.round(renderInset*ww/960.),y,ww,hh,now,light);
    feedback(c,now);matrix.popMatrix();
   }
  }

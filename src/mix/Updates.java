@@ -47,14 +47,16 @@ final class Updates {
    }
   }catch(Exception e){status="Setting unavailable";}
  }
- static synchronized void check(){
-  if(!enabled||busy||ready)return;
+ static synchronized void check(){if(enabled)startCheck(true);}
+ static synchronized void manual(){startCheck(enabled);}
+ private static void startCheck(boolean download){
+  if(busy||ready)return;
   busy=true;status="Checking…";
   CompletableFuture.runAsync(()->{
    String result="Check failed · Retry";
-   try{result=fetch();}
+   try{result=fetch(download);}
    catch(Exception e){System.err.println("[VOID] Update check failed: "+e.getClass().getSimpleName());}
-   finally{synchronized(Updates.class){busy=false;if(enabled)status=result;}}
+   finally{synchronized(Updates.class){busy=false;if(enabled==download)status=result;else if(enabled)check();}}
   });
  }
  static boolean newer(String candidate,String current){
@@ -97,7 +99,7 @@ final class Updates {
       ||jar.getEntry("mix/Menu.class")==null)throw new IOException("Incompatible release");
   }
  }
- private static String fetch() throws Exception {
+ private static String fetch(boolean download) throws Exception {
   String repo;
   try(var stream=Updates.class.getResourceAsStream("/void-repository.txt")){
    if(stream==null)return "Local build";
@@ -117,6 +119,7 @@ final class Updates {
    if(!digest.matches("sha256:[a-f0-9]{64}"))throw new IOException();
    String url=asset.get("browser_download_url").getAsString();
    if(!url.startsWith("https://github.com/")||!url.endsWith("/releases/download/"+tag+"/"+name))throw new IOException();
+   if(!download)return "Available v"+next;
    var origin=FabricLoader.getInstance().getModContainer("weaponmixer").orElseThrow().getOrigin().getPaths();
    Path mods=FabricLoader.getInstance().getGameDir().resolve("mods").toRealPath();
    if(origin.size()!=1||Files.isSymbolicLink(origin.getFirst()))return "Manual install";

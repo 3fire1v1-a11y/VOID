@@ -32,13 +32,13 @@ public final class Panel {
    MinecraftClient.getInstance().getTextureManager().registerTexture(ID,tex);
    previous=pix.clone();copy(b,tex);uploads++;area+=(long)w*h;return;
   }
-  update(b,0,0,960,600);
+  update(b,0,0,960,660);
  }
  static void update(BufferedImage b,int x,int y,int width,int height){
   int w=b.getWidth(),h=b.getHeight();
   int[] pix=((DataBufferInt)b.getRaster().getDataBuffer()).getData();
   int left=x*w/960,right=Math.min(w,((x+width)*w+959)/960);
-  int top=y*h/600,bottom=Math.min(h,((y+height)*h+599)/600);
+  int top=y*h/660,bottom=Math.min(h,((y+height)*h+659)/660);
   int x1=w,x2=-1,y1=h,y2=-1;
   var img=tex.getImage();
   for(int j=top;j<bottom;j++){

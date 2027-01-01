@@ -1,4 +1,4 @@
-# Helium Textures 23.1.1
+# Helium Textures 24.0.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
@@ -7,7 +7,7 @@ Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
 
 Press Esc or F8 to close Home. Scroll down from Home to visit Textures, Pixel Studio, Appearance, Game modes, Favorites, Custom skies and Resource packs. Scroll up to return. You can continue at the same pointer position or scroll over a page header. Pause briefly or move the pointer to scroll lists and zoom the canvas normally.
 
-Choose Dark or White in Appearance. The home screen has a reactive dot background and shortcuts to the texture library, game modes and editor. Click the sidebar wordmark to go home. Menu actions are silent.
+Use the same full-screen navigation on every tab. Choose Dark or White in Appearance. The home screen has a reactive dot background and shortcuts to the texture library, game modes and editor. The Home tab returns to the start screen. Menu actions are silent.
 
 In Pixel Studio, Reset texture asks for confirmation, then removes the current override and reloads the underlying pack. Saved art stays on disk. Resetting fire resets both linked layers. Editing normal fire or soul fire in the studio applies the painted sheet and animation timing to both variants. Packs with two distinct layers keep both when selected together. Open the menu once to repair older single-layer fire exports.
 
@@ -15,7 +15,7 @@ The mod retains the original VOID- filename prefix, Fabric ID and configuration 
 
 ## Automatic updates
 
-Install one Helium Textures JAR directly in the Minecraft profile's mods folder. F8 opens the menu. The bottom of the Game modes sidebar shows the installed version, an Auto-update toggle and a status button. Click the status to retry a check. Turning updates off cancels a queued installation.
+Install one Helium Textures JAR directly in the Minecraft profile's mods folder. F8 opens the menu. Appearance shows the installed version, update status, Auto-update switch and Check now. When automatic updates are off, Check now only checks availability. Enable Auto-update to download and stage a newer release. Turning updates off cancels a queued installation.
 
 With updates on, opening the menu checks the latest stable GitHub Release in the background. GitHub receives the request and the Helium Textures version. Helium Textures sends no player name, pack list or game settings. Only a newer matching Fabric 1.21.11 JAR is downloaded. Helium Textures checks the SHA-256 digest supplied by GitHub, mod ID, Minecraft target and version. This trusts the release publisher and GitHub. It does not authenticate a separate author signature.
 
@@ -69,7 +69,7 @@ Open Textures → UI to browse Minecraft 1.21.11 buttons, HUD sprites, inventory
 
 ## Controls
 
-- Open Textures. Pick Creative, UI or a game mode, then choose a card. Scroll down through Creative, UI, Saved and the game modes through Legacy DiaSMP. Click the sidebar to jump to a section. Appearance → Auto-hide sidebar makes more room for textures. Hover the left edge to slide the sidebar back into view. Sources and sky packs also scroll continuously. Screens fade through black. Grid closes the detail view. Use the source arrows or scroll over the source name to queue a texture. In a specific pack, the matching pack is preselected in the drawer. Choose as many as you want, then use Save & apply once. Right-click a checked card to undo that pick, or right-click an applied card to queue disabling the override. Clear picks in the grid clears the draft after confirmation. Pending choices survive closing the menu during this client session and are forgotten when you quit Minecraft. Pixel studio saves and sky changes are separate. Saving artwork for a pending texture replaces that pick.
+- Open Textures. Pick Creative, UI or a game mode, then choose a card. Scroll down through Creative, UI, Saved and the game modes through Legacy DiaSMP. Click the sidebar to jump to a section. Appearance → Auto-hide sidebar makes more room for textures. Hover the left edge to slide the sidebar back into view. Sources and sky packs also scroll continuously. The top navigation and dotted background stay in place as sections change. Grid closes the detail view. Use the source arrows or scroll over the source name to queue a texture. In a specific pack, the matching pack is preselected in the drawer. Choose as many as you want, then use Save & apply once. Right-click a checked card to undo that pick, or right-click an applied card to queue disabling the override. Clear picks in the grid clears the draft after confirmation. Pending choices survive closing the menu during this client session and are forgotten when you quit Minecraft. Pixel studio saves and sky changes are separate. Saving artwork for a pending texture replaces that pick.
 - Choose Sources to browse a single pack, or use the arrows below the preview. The number in each card is the number of matching local packs.
 - Animations previews standard Minecraft PNG sheets with animation metadata. Stages cycles through related sprites for inspection. In game, Minecraft controls which state or face appears. All stages applies the available files together. Base only applies the first available part. Custom model scripts and arbitrary filenames are outside this naming-based system.
 - Pixel studio supports Pick or middle-click to sample a pixel. Copy hex copies #RRGGBB. Pick also sets the brush opacity. Click the Appearance color swatch to copy a menu color. Click Discard twice to revert an unsaved drawing.
@@ -90,7 +90,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find VOID-23.1.1-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find VOID-24.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 
