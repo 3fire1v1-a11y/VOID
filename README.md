@@ -1,0 +1,77 @@
+# VOID 21.0.0
+
+A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
+Keep one VOID JAR in the mods directory. Skyboxify is optional.
+
+## Automatic updates
+
+Install one VOID JAR directly in the Minecraft profile's mods folder. F8 opens the menu. The bottom of the Game modes sidebar shows the installed version, an Auto-update toggle and a status button. Click the status to retry a check. Turning updates off cancels a queued installation.
+
+With updates on, opening the menu checks the latest stable GitHub Release in the background. GitHub receives the request and the VOID version. VOID sends no player name, pack list or game settings. Only a newer matching Fabric 1.21.11 JAR is downloaded. VOID checks the SHA-256 digest supplied by GitHub, mod ID, Minecraft target and version. This trusts the release publisher and GitHub. It does not authenticate a separate author signature.
+
+When the status says Restart, quit Minecraft normally and wait for it to close before relaunching. A small Java helper waits for the game to exit and atomically replaces the JAR in place. Its filename stays the same. Check the version inside the menu. To roll back, close Minecraft, move the current JAR out of mods, and remove the .previous suffix from the backup. Disable updates before opening the menu by creating config/weaponmixer/updates.off. If an install fails, see mods/void-update.log.
+
+### Publishing a release
+
+The numeric GitHub repository ID goes in meta/void-repository.txt. A build without it displays Local build and never looks up an unverified repository. Forks should change this ID to their own before distributing. Bump the version in meta/fabric.mod.json, build and publish a stable release tagged vMAJOR.MINOR.PATCH with the matching VOID-MAJOR.MINOR.PATCH-fabric-1.21.11.jar attached. A commit alone does not trigger an update.
+
+## Animation editing
+
+Select a texture and choose a source or close the source list with ×. Open Edit pixels. For a square item or block, Animate duplicates the current picture into a second frame. Paint that frame and use + Frame to duplicate it again. Click a thumbnail to edit it, use the arrows to step through frames, or press Play. The − and + buttons adjust the selected frame's duration in ticks (50 ms each). Delete removes the selected frame. Undo and redo include frame changes. Still exports only the selected frame. Restore cancels that choice before saving.
+
+Save & apply writes a PNG and Minecraft animation metadata. Existing animation sheets keep their layout and timing when only painting. Adding, deleting or retiming rebuilds a vertical sheet with a maximum of 512 tiles, 16,384 pixels in height and 4,194,304 pixels total. Retiming applies to all occurrences of the selected tile. Animated textures use the front sprite. Saving replaces any custom edges or separate painted sides after confirmation.
+
+## Texture previews
+
+Select a card to open its sources immediately. Click a source to queue it. The grid, source list and enlarged preview spin automatically. UI sprites stay flat. The previews use extruded pixels and textured block shapes, so custom model geometry can differ in game. Manual rotation is available in Pixel Studio's 3D view. No ground effect is left on close.
+
+## Quick find
+
+On Game modes, press Ctrl+K or click search. Type an item, mode or pack name. Enter opens the first result. Click the source name between the arrows in Textures to compare available pack previews and queue one. Back returns to Game modes, where Review picks lets you remove individual changes before Save & apply.
+
+## Studio layout
+
+Use Paint and 3D at the top to switch views. Click the small live preview in Edges for a larger view. The color swatch copies the current hex value. The bottom bar holds Discard and Save & apply.
+
+## Tool edges
+
+Choose a supported sword, axe, pickaxe or other handheld tool in Textures → Edit pixels → Edges. Each bright outline pixel controls its exposed walls. The dim center and transparent background are protected. Erase an edge override to inherit the sprite color. Use Color all edges for one uniform outline. Preview with 3D and drag to turn. Reset edges and save to return to the pack model. Static square sprites up to 256 px and standard handheld model paths are supported. Saving custom edges generates an explicit item model with vanilla transforms, so custom geometry or alternate model paths may conflict.
+
+## Face painting
+
+Choose a supported cube or log in Textures → Edit pixels. Select a face thumbnail or click a visible face in 3D to open its flat canvas. Drag to rotate. Copy face to… sends the active image to another side. Copy to all faces keeps the six sides independently editable. Static square textures up to 1024 px are supported for indexed cube and column models. Flat items and custom shapes use the normal sprite tools.
+
+Favorites appear first in Game modes. Ctrl+K or Ctrl+F focuses search. Toggle click sounds in Appearance. Smooth dragging also controls short selection effects.
+
+## UI textures
+
+Open Textures → UI to browse Minecraft 1.21.11 buttons, HUD sprites, inventory sheets, menus and other interface artwork. Select any card and change its source to queue just that image. Each button state is separate. To take a whole theme, open Textures → Sources → UI on a pack and click Queue all UI. This queues every supported UI image from that pack, even when searching, replacing pending choices for those paths. Customize individual choices before Save & apply. Missing images retain their existing source. This changes Minecraft interface artwork, not VOID's own layout, custom fonts, mod-specific screens or old widgets.png sheets.
+
+## Controls
+
+- Open Textures. Pick Creative, UI or a game mode, then choose a card. Scroll down through Creative, UI, Saved and the game modes through Legacy DiaSMP. Click the sidebar to jump to a section. Appearance → Auto-hide sidebar makes more room for textures. Hover the left edge to slide the sidebar back into view. Sources and sky packs also scroll continuously. Screens fade through black. Grid closes the detail view. Use the source arrows or scroll over the source name to queue a texture. In a specific pack, the matching pack is preselected in the drawer. Choose as many as you want, then use Save & apply once. Right-click a checked card to undo that pick, or right-click an applied card to queue disabling the override. Clear picks in the grid clears the draft after confirmation. Pending choices survive closing the menu during this client session and are forgotten when you quit Minecraft. Pixel studio saves and sky changes are separate. Saving artwork for a pending texture replaces that pick.
+- Choose Sources to browse a single pack, or use the arrows below the preview. The number in each card is the number of matching local packs.
+- Animations previews standard Minecraft PNG sheets with animation metadata. Stages cycles through related sprites for inspection. In game, Minecraft controls which state or face appears. All stages applies the available files together. Base only applies the first available part. Custom model scripts and arbitrary filenames are outside this naming-based system.
+- Pixel studio supports Pick or middle-click to sample a pixel. Copy hex copies #RRGGBB. Pick also sets the brush opacity. Click the Appearance color swatch to copy a menu color. Click Discard twice to revert an unsaved drawing.
+- Appearance includes Smooth dragging for ClickGUI panels, model rotation, sliders, the color wheel and canvas panning. Brush strokes and timeline scrubbing remain precise.
+- In Custom skies, switch Native sky to 512× faces for 3 by 2 sky atlases. VOID exports six 512 by 512 faces per layer. Original packs are unchanged. Other sky layouts retain their original resolution. Skyboxify handles OptiFine or MCPatcher world0 layers when installed.
+- Settings and custom art live in config/weaponmixer. VOID writes its own resource pack under resourcepacks/Weapon Mixer - Generated.
+
+## Creative
+
+In a world, the Creative browser reads the vanilla groups and their display and search variants. Game modes switches the sidebar shortcuts back to PvP. Without a loaded world the browser uses the vanilla item index. The displayed count includes items appearing in more than one group.
+
+Close the source drawer to view a larger preview. The lower left shows the texture name and lets you cycle parts for items with multiple textures. Shared sprites change every model that uses them. Tints, enchantments, banner patterns and player skins can also depend on game data. VOID does not replace those components. 
+
+The generated meta/creative-items.txt is included. To refresh it, run python index_creative.py PATH_TO_EXTRACTED_CLIENT/assets/minecraft from this directory. The script reads only model and texture identifiers from a local client.
+
+## Build from source
+
+1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
+2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
+3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
+4. Find VOID-21.0.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+
+## License and credits
+
+The original VOID code is MIT licensed. See LICENSE. The supplied VOID logo remains its owner's artwork. Yarn mappings for 1.21.11 are from FabricMC under CC0 (https://github.com/FabricMC/yarn). The text indexes list resource names. No Minecraft game binaries or third-party texture packs are bundled.

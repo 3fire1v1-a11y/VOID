@@ -1,0 +1,32 @@
+acacia_log horizontal
+bamboo_block
+birch_log horizontal
+blackstone
+cherry_log
+chiseled_quartz_block
+chiseled_tuff
+chiseled_tuff_bricks
+creaking_heart horizontal
+crimson_stem
+dark_oak_log horizontal
+deepslate
+jungle_log horizontal
+mangrove_log horizontal
+oak_log horizontal
+pale_oak_log horizontal
+purpur_pillar horizontal
+quartz_pillar horizontal
+spruce_log horizontal
+stripped_acacia_log horizontal
+stripped_bamboo_block
+stripped_birch_log horizontal
+stripped_cherry_log
+stripped_crimson_stem
+stripped_dark_oak_log horizontal
+stripped_jungle_log horizontal
+stripped_mangrove_log horizontal
+stripped_oak_log horizontal
+stripped_pale_oak_log horizontal
+stripped_spruce_log horizontal
+stripped_warped_stem
+warped_stem

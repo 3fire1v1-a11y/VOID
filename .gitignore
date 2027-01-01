@@ -1,0 +1,6 @@
+build/
+*.jar
+*.log
+__pycache__/
+.idea/
+.vscode/
