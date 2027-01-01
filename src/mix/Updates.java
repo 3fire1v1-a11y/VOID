@@ -14,6 +14,7 @@ import net.fabricmc.loader.api.FabricLoader;
 final class Updates {
  static final int LIMIT=16*1024*1024;
  static volatile String status="Manual updates";
+ private static volatile Path downloadFolder;
  private static boolean busy,ready;
  private static String VERSION;
  private static String installedVersion(){
@@ -25,7 +26,12 @@ final class Updates {
  static synchronized void open(){
   if(VERSION==null)VERSION=installedVersion();
  }
+ static String button(){return downloadFolder!=null?"Open folder":"Fetch update";}
  static synchronized void manual(){
+  if(downloadFolder!=null){
+   net.minecraft.util.Util.getOperatingSystem().open(downloadFolder);
+   return;
+  }
   if(busy||ready)return;
   busy=true;status="Checking…";
   CompletableFuture.runAsync(()->{
@@ -75,6 +81,25 @@ final class Updates {
       ||jar.getEntry("mix/Menu.class")==null)throw new IOException("Incompatible release");
   }
  }
+ // Only replace the loaded file in mods or its matching OneClient profile.
+ static Path installedJar(Path game,List<Path> origins) throws IOException {
+  if(origins.size()!=1)return null;
+  Path file=origins.getFirst();
+  if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||!file.toString().endsWith(".jar"))return null;
+  Path jar=file.toRealPath(),parent=jar.getParent(),mods=game.resolve("mods");
+  if(!Files.isWritable(parent))return null;
+  if(Files.isDirectory(mods)&&Files.isSameFile(parent,mods))return jar;
+  Path clusters=game.toRealPath().resolveSibling("clusters");
+  if(!Files.isDirectory(clusters)||!Files.isDirectory(mods))return null;
+  try(var entries=Files.newDirectoryStream(mods)){
+   for(Path link:entries){
+    Path profile=clusters.resolve(link.getFileName()).resolve("mods");
+    if(Files.isDirectory(profile)&&Files.isDirectory(link)&&Files.isSameFile(parent,profile)
+       &&Files.isSameFile(link,profile))return profile.resolve(jar.getFileName());
+   }
+  }
+  return null;
+ }
  private static String fetch() throws Exception {
   String repo;
   try(var stream=Updates.class.getResourceAsStream("/void-repository.txt")){
@@ -96,13 +121,17 @@ final class Updates {
    String url=asset.get("browser_download_url").getAsString();
    if(!url.startsWith("https://github.com/")||!url.endsWith("/releases/download/"+tag+"/"+name))throw new IOException();
 
-   var origin=FabricLoader.getInstance().getModContainer("weaponmixer").orElseThrow().getOrigin().getPaths();
-   Path mods=FabricLoader.getInstance().getGameDir().resolve("mods").toRealPath();
-   if(origin.size()!=1||Files.isSymbolicLink(origin.getFirst()))return "Manual install";
-   Path jar=origin.getFirst().toRealPath();
-   if(!mods.equals(jar.getParent())||!jar.toString().endsWith(".jar"))return "Manual install";
-   String oldHash=InstallUpdate.hash(jar);
-   validate(jar,VERSION,oldHash);
+   var loader=FabricLoader.getInstance();
+   Path game=loader.getGameDir(),jar=null;
+   try{
+    jar=installedJar(game,loader.getModContainer("weaponmixer").orElseThrow().getOrigin().getPaths());
+   }catch(IOException|UnsupportedOperationException ignored){}
+   String oldHash=null;
+   if(jar!=null){
+    oldHash=InstallUpdate.hash(jar);
+    validate(jar,VERSION,oldHash);
+   }
+   Path mods=jar!=null?jar.getParent():Files.createDirectories(game.resolve("helium-updates"));
    status="Downloading "+next;
    byte[] data=read(url,LIMIT);
    if(data.length!=asset.get("size").getAsLong())throw new IOException();
@@ -110,8 +139,15 @@ final class Updates {
    try{
     Files.write(staged,data);
     validate(staged,next,digest.substring(7));
+    if(jar==null){
+     Path target=mods.resolve(name);
+     if(!Files.exists(target,LinkOption.NOFOLLOW_LINKS))Files.move(staged,target);
+     else if(!Files.isRegularFile(target,LinkOption.NOFOLLOW_LINKS)||!InstallUpdate.hash(target).equals(digest.substring(7)))
+      throw new IOException("Download already exists");
+     downloadFolder=mods;
+     return "Saved "+next+" · Install manually";
+    }
     synchronized(Updates.class){
-
      var installer=prepare(jar,staged,oldHash,digest.substring(7));
      Runtime.getRuntime().addShutdownHook(installer);
      ready=true;

@@ -1,4 +1,4 @@
-# Helium Textures 2.2.0
+# Helium Textures 2.2.1
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
@@ -26,6 +26,8 @@ In Pixel Studio, Reset texture asks for confirmation, then removes the current o
 To switch from VOID 25.x to Helium Textures V2, quit Minecraft and replace the old JAR manually. Keep only one copy. The Fabric ID and config paths stay the same. V2 uses a new release number and the older updater skips lower version numbers.
 
 Use Home → Fetch update to check GitHub and stage a newer compatible build. Opening the menu never checks for updates. GitHub receives the request and the Helium Textures version. Helium Textures sends no player name, pack list or game settings. Only a newer matching Fabric 1.21.11 JAR is downloaded. Helium Textures checks the SHA-256 digest supplied by GitHub, mod ID, Minecraft target and version. This trusts the release publisher and GitHub. It does not authenticate a separate author signature.
+
+OneClient profiles linked through mods/<profile> to clusters/<profile>/mods are supported. If Helium cannot identify a safe installation location, it saves the verified JAR in helium-updates under your game folder. Click Open folder, quit the game, then replace the old copy through your launcher.
 
 When the status says Restart, quit Minecraft normally and wait for it to close before relaunching. A small Java helper waits for the game to exit and atomically replaces the JAR in place. Its filename stays the same. Check the version inside the menu. To roll back, close Minecraft, move the current JAR out of mods, and remove the .previous suffix from the backup. If an install fails, see mods/void-update.log.
 
@@ -98,7 +100,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find Helium-Textures-2.2.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find Helium-Textures-2.2.1-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

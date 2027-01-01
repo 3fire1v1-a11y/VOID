@@ -535,8 +535,8 @@ public final class Menu extends Screen {
  private final Welcome welcome=new Welcome();
  private void landing(){
 
-  pill("Fetch update",787,23,149,42,false,Updates::manual);
-  if(!Updates.status.equals("Manual updates"))text(Updates.status,757,90,13,DIM,false,185);
+  pill(Updates.button(),787,23,149,42,false,Updates::manual);
+  if(!Updates.status.equals("Manual updates"))text(Updates.status,710,90,13,DIM,false,226);
 
   Runnable[] links={()->go(0),()->browseMode(0,null),()->go(5),()->nav(1),()->{go(0);openList(2);},()->nav(2)};
   int badge=tint(BG,TEXT,.058f);
