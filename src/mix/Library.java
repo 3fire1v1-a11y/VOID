@@ -199,9 +199,10 @@ final class Library {
    Path meta=path(k+".mcmeta");
    if(Files.isRegularFile(meta))data.put(k+".mcmeta",Files.readAllBytes(meta));else data.remove(k+".mcmeta");
   }
+  Flames.complete(data);
   ByteArrayOutputStream buf=new ByteArrayOutputStream();pref.store(buf,"Weapon Mixer");
   data.put("selection.properties",buf.toByteArray());
-  data.put("pack.mcmeta","{\"pack\":{\"min_format\":[75,0],\"max_format\":[75,0],\"description\":\"VOID | Custom textures and sky\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  data.put("pack.mcmeta","{\"pack\":{\"min_format\":[75,0],\"max_format\":[75,0],\"description\":\"Helium Texture’s | Custom textures and sky\"}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
   Path stage=Files.createTempDirectory(config,"build-");
   try{
    for(var e:data.entrySet()){

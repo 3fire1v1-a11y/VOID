@@ -114,6 +114,13 @@ final class Catalog {
    try(var in=stream.get()){return in.readNBytes(8388608);}
   }
   var id=Identifier.of("minecraft",key.substring("assets/minecraft/".length()));
+  if(choice.mode==4){
+   for(var res:c.getResourceManager().getAllResources(id).reversed()){
+    if(res.getPackId().equals("file/"+Library.NAME))continue;
+    try(var in=res.getInputStream()){return in.readNBytes(33554432);}
+   }
+   throw new IOException("Missing underlying texture");
+  }
   if(choice.mode==1)try(var in=c.getResourceManager().open(id)){return in.readNBytes(33554432);}
   var stream=pack.open(ResourceType.CLIENT_RESOURCES,id);
   if(stream==null)throw new IOException("Missing texture");

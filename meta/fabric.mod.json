@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "weaponmixer",
-  "version": "22.0.1",
-  "name": "VOID",
-  "icon": "void.png",
+  "version": "23.0.0",
+  "name": "Helium Texture's",
+  "icon": "helium.png",
   "description": "Press F8 for the texture library, sky mixer and pixel studio.",
   "environment": "client",
   "mixins": [

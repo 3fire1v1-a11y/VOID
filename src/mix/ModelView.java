@@ -46,12 +46,30 @@ final class ModelView {
  static boolean web(String key){return key.equals(Catalog.BLOCK+"cobweb.png");}
  void renderTexture(String key,BufferedImage texture,BufferedImage[] sides){
   if(!key.startsWith(Catalog.BLOCK)){draw(sides!=null&&sides.length==2?sides[0]:texture,sides,false);return;}
+  if(Flames.is(key)){
+   if(texture.getHeight()>texture.getWidth()&&texture.getHeight()%texture.getWidth()==0)
+    texture=texture.getSubimage(0,0,texture.getWidth(),texture.getWidth());
+   // Ground fire has upright perimeter sheets and crossed, tilted inner flames.
+   g.scale(.91,.91);
+   double slope=Math.tan(Math.PI/8);
+   for(int pass=0;pass<3;pass++)for(int sign:new int[]{-1,1}){
+    if(pass==1){
+     double top=sign*(.05-.9*slope),run=sign*1.4*slope;
+     if(sign*c*p-q*slope>0)plane(texture,-.5,-.7,top,1,0,0,0,1.4,run,0);
+     if(sign*s*p+q*slope<0)plane(texture,-top,-.7,-.5,0,0,1,-run,1.4,0,0);
+    }else{
+     if((sign*c*p>0)==(pass==2))plane(texture,-.5,-.7,sign*.499,1,0,0,0,1.4,0,0);
+     if((sign*s*p>0)==(pass==2))plane(texture,sign*.499,-.7,-.5,0,0,1,0,1.4,0,0);
+    }
+   }
+   g.dispose();return;
+  }
   if(sides!=null){draw(texture,sides,true);return;}
   String n=Faces.name(key);
   if(n.contains("rail")||n.startsWith("redstone_dust")||n.startsWith("repeater")){
    plane(texture,-.68,0,-.68,1.36,0,0,0,0,1.36,0);g.dispose();return;
   }
-  if(n.equals("ladder")||n.contains("torch")||n.startsWith("fire_")){
+  if(n.equals("ladder")||n.contains("torch")){
    plane(texture,-.66,-.66,0,1.32,0,0,0,1.32,0,0);g.dispose();return;
   }
   if(n.startsWith("anvil")){
