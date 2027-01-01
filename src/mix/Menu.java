@@ -82,7 +82,7 @@ public final class Menu extends Screen {
     preview();
    }
 
-   packChanged=false;status=count==0?"Mix applied.":"Applied "+count+(count==1?" texture.":" textures.");
+   packChanged=false;status=count==0?"Mix applied.":"Applied "+count+(count==1?" texture.":" textures.");notifyUser(status);
   }catch(Exception e){error(e);}
   refresh=true;
  }
@@ -127,7 +127,7 @@ public final class Menu extends Screen {
   if(c.getWindow().getHandle()!=window||c.getOverlay()!=null)return false;
   settings();
   if(c.currentScreen instanceof Menu m){
-   if(m.binding||m.focus!=0)return false;
+   if(m.palette||m.binding||m.focus!=0)return false;
    if(key==hot||key==297){m.close();return true;}return false;
   }
   if(key!=hot&&key!=297)return false;
@@ -168,14 +168,19 @@ public final class Menu extends Screen {
  private void text(String s,int a,int b,int size,int color,boolean bold,int limit){
   g.setFont(Type.forText(s,bold?Font.BOLD:Font.PLAIN,size));g.setColor(new Color(color,true));
   var fm=g.getFontMetrics();
-  if(fm.stringWidth(s)>limit){while(s.length()>1&&fm.stringWidth(s+"…")>limit)s=s.substring(0,s.length()-1);s+="…";}
-  g.drawString(s,a,b);
+  if(Type.width(fm,s)>limit){while(s.length()>1&&Type.width(fm,s+"…")>limit)s=s.substring(0,s.length()-1);s+="…";}
+  Type.draw(g,s,a,b);
  }
  private void t(String s,int a,int b,int size,int color){text(s,a,b,size,color,false,940-a);}
  private boolean hit(int a,int b,int w,int h,Runnable fn){
   int top=Math.max(b,clipTop),bottom=Math.min(b+h,clipBottom);
   if(bottom<=top)return false;
   var h1=new Hit(a,top,w,bottom-top,fn);hits.add(h1);return h1.inside(mx,my);
+ }
+ private final List<Hit> dragOnly=new ArrayList<>();
+ private void dragHit(int a,int b,int w,int h,Runnable fn){
+  int before=hits.size();hit(a,b,w,h,fn);
+  if(hits.size()!=before)dragOnly.add(hits.getLast());
  }
  private void stroke(float weight,int c){g.setColor(new Color(c,true));g.setStroke(new BasicStroke(weight,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));}
  private void rim(int x,int y,int w,int h,int r,int col){
@@ -263,17 +268,14 @@ public final class Menu extends Screen {
   g.drawImage(img,left+6,top+6,left+size-6,top+size-6,0,0,img.getWidth(),Math.min(img.getHeight(),img.getWidth()),null);
  }
  private void frame(int a,int b,int w,int h,int radius){
-  for(int j=8;j>0;j--)box(a-j,b+4-j/2,w+j*2,h+j*2,radius+2*j,0x08000000);
-  box(a,b,w,h,radius,BG);
-  gradient(a,b,w,h,radius,tint(BG,ac,.038f),BG);
-  rim(a,b,w,h,radius,LINE);
+  glass(a,b,w,h,radius);
  }
 
  private void bars(int a,int b,int h){
   int w=Math.max(2,h/12);box(a,b,w,h,0,TEXT);box(a+w*3,b,w,h,0,TEXT);
  }
  private void drawUi(){
-  spin.clear();
+  spin.clear();dragOnly.clear();
   hits.clear();
   int h=2160,w=h*16/9;
   if(screen==null||screen.getHeight()!=h)screen=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
@@ -344,7 +346,8 @@ public final class Menu extends Screen {
  private Creative creative;
  private boolean groupList,uiList;
  private int sidebarRows(){return uiList?UiAssets.names.length:groupList?creative.groups.size():Catalog.TABS.length-3;}
- private void queueUi(){
+ private void queueUi(){rememberDraft("UI textures queued",this::queueInterface);}
+ private void queueInterface(){
   var choice=new Catalog.Choice(restrict.title(),restrict,3);
   for(String k:restrict.ui)MixDraft.select(k,choice,List.of(k),false);
   shapes.clear();cache.clear();refresh=true;
@@ -507,16 +510,12 @@ public final class Menu extends Screen {
   clipTop=-60;
   int[] ids=SECTIONS;
   int a=origin+TAB_START;
-  box(a-6,-53,NAV_WIDTH+12,46,46,BTN);rim(a-6,-53,NAV_WIDTH+12,46,46,LINE);
+  glass(a-6,-53,NAV_WIDTH+12,46,46);
   for(int i=0;i<ids.length;i++){
    int id=ids[i],w=TAB_WIDTH[id];
    boolean active=SECTIONS[section()]==id;
-   boolean hover=hit(a,-47,w,34,()->arm(1,id,TAB_NAME[id],null,()->{
-    if(page==1&&playback!=null)playStrip();
-    if(id==3)browseMode(0,null);
-    else if(id==7){go(0);openList(2);}
-    else go(id);
-   }));
+   if(active)tabGoal=a-origin+w/2.;
+   boolean hover=hit(a,-47,w,34,()->arm(1,id,TAB_NAME[id],null,()->visit(id)));
    if(active||hover)box(a,-47,w,34,34,active?TEXT:tint(BTN,TEXT,.09f));
    centered(TAB_NAME[id],a+w/2,-25,14,active?BG:hover?TEXT:DIM,active);
    a+=w;
@@ -552,7 +551,7 @@ public final class Menu extends Screen {
   pill("Browse textures",225,390,180,46,true,links[1]);
   pill("Pixel studio",425,390,140,46,false,links[3]);
   pill("Custom skies",585,390,150,46,false,links[4]);
-  centered("V"+Updates.version()+"    ·    Scroll to explore   ↓",480,593,13,DIM,false);
+  centered("V"+Updates.version()+"    ·    Ctrl / Cmd + K   Commands    ·    Scroll to explore   ↓",480,593,13,DIM,false);
   box(136,474,688,84,24,tint(BG,TEXT,.028f));rim(136,474,688,84,24,LINE);
   String[] labels={"Resource packs","Saved textures","Favorite modes","Queued changes"};
   int[] counts={lib.sources.size(),lib.saved.size(),modeStars.size(),MixDraft.picks.size()};
@@ -656,8 +655,7 @@ public final class Menu extends Screen {
   if(reviewing)button("Done",842,86,86,28,false,this::clearFind);
   else if(!foundRows.isEmpty())text("Enter to open",831,105,14,DIM,false,100);
   if(foundRows.isEmpty()){
-   text(reviewing?"No pending picks":"No matches",237,165,19,TEXT,true,600);
-   text(reviewing?"Choose a texture to start a mix.":"Try an item, game mode or pack name.",237,195,15,DIM,false,600);
+   empty(237,184,reviewing?"No pending picks":"No matches",reviewing?"Choose a texture to start a mix.":"Try an item, game mode or pack name.");
   }
   findScroll.limit(foundRows.size()*55-6-389);
   viewport(119,508);
@@ -682,7 +680,7 @@ public final class Menu extends Screen {
    if(!reviewing)button("Review "+n+(n==1?" pick":" picks"),235,535,170,43,false,()->{clearFind();reviewing=true;});
    else button(undoUntil>System.currentTimeMillis()?"Confirm clear":"Clear picks",235,535,152,43,false,()->{
     long now=System.currentTimeMillis();if(now>undoUntil){undoUntil=now+3000;return;}
-    MixDraft.picks.clear();shapes.clear();cache.clear();undoUntil=0;clearFind();
+    rememberDraft("Queue cleared",MixDraft.picks::clear);shapes.clear();cache.clear();undoUntil=0;clearFind();
    });
   }else{
    button("Saved",235,535,105,43,false,()->browseMode(2,null));
@@ -708,7 +706,7 @@ public final class Menu extends Screen {
   cache.put(key,result);return result;
  }
  private void sourceDrawer(){
-  box(696,80,249,455,14,tint(BG,TEXT,.032f));rim(696,80,249,455,14,LINE);
+  glass(696,80,249,455,20);
   var selectedEntry=creative.entries.get(selectedCard);
   text(selectedEntry==null?Catalog.title(target):selectedEntry.name(),709,109,16,TEXT,true,185);
   quiet("",6,900,80,42,false,()->sourceList=false);
@@ -755,7 +753,7 @@ public final class Menu extends Screen {
    heartShape(a+181,b+31,modeStars.contains(name),fav);
    text(keys.size()+" textures",a+74,b+53,14,hv?ac:DIM,false,135);
   }
-  if(slot==0)text(page==5?"Tap a heart on Game modes to add a favorite.":"No matching modes",246,173,18,DIM,false,500);
+  if(slot==0)empty(246,173,page==5&&packQuery.isBlank()?"No favorites yet":"No matching modes",page==5?"Tap a heart in Game modes.":"Try another mode.");
   if(page==5)return;
   homeFooter();
  }
@@ -766,7 +764,7 @@ public final class Menu extends Screen {
  private void packs(){
   var list=lib.sources.stream().filter(s->(page!=5||lib.favorite(s))&&s.title().toLowerCase(Locale.ROOT).contains(packQuery.toLowerCase(Locale.ROOT))).sorted(Comparator.comparing(s->!lib.favorite(s))).toList();
   packsScroll.limit((list.size()+1)/2*133-19-376);viewport(99,475);
-  if(list.isEmpty())text(page==5?"Use the heart beside a pack to add it here.":"No matching resource packs found.",239,188,18,DIM,false,665);
+  if(list.isEmpty())empty(239,188,page==5&&packQuery.isBlank()?"No favorites yet":"No matching packs",page==5?"Tap a heart beside a pack.":"Check the filter or rescan packs.");
   for(int i=packsScroll.pos()/133*2;i<list.size();i++){
    var source=list.get(i);int x=238+i%2*352,y=99+i/2*133-packsScroll.pos();if(y>=475)break;
    long count=Catalog.tabs.get(2).stream().filter(k->Variants.has(source,k)).count();
@@ -834,7 +832,7 @@ public final class Menu extends Screen {
 
   }
   endViewport(choicesScroll,937);
-  if(matches.isEmpty())text("No matching skies",246,200,15,DIM,false,240);
+  if(matches.isEmpty())empty(246,200,"No matching skies",query.isBlank()?"Add a sky pack and rescan.":"Try a different pack name.");
  }
  private void useSky(boolean on){
   if(on&&lib.choices.get(2).size()<=1){status="No sky packs found.";return;}
@@ -858,12 +856,12 @@ public final class Menu extends Screen {
    symbol(885,b+15,on?7:10,on?ac:DIM);
   }
   endViewport(choicesScroll,937);
-  if(matches.isEmpty())t("No matching packs",247,214,21,DIM);
+  if(matches.isEmpty())empty(247,214,"No matching packs","Try a different search.");
  }
  private boolean picking;
  private void copyHex(int c){
   String value=String.format("#%06X",c&0xffffff);
-  client.keyboard.setClipboard(value);status="Copied "+value;
+  client.keyboard.setClipboard(value);status="Copied "+value;notifyUser(status);
  }
  private void hex(int a,int b,boolean theme){
   int value=theme?color():ink,id=theme?3:2;
@@ -872,7 +870,7 @@ public final class Menu extends Screen {
  }
  private void bar(int a,int b,int w,float value,int id){
   box(a,b,w,7,7,0xff393942);box(a,b,(int)(w*value),7,7,ac);box(a+(int)(w*value)-8,b-5,17,17,17,TEXT);
-  hit(a-8,b-9,w+16,25,()->{slider=id;slide();});
+  dragHit(a-8,b-9,w+16,25,()->{slider=id;slide();});
  }
  private void slide(){
   if(slider==6&&clip!=null){clip.seek(Math.round(Math.clamp((mx-662)/214f,0f,1f)*(clip.order.length-1)));refresh=true;}
@@ -1196,7 +1194,8 @@ public final class Menu extends Screen {
  private void invalidateChoice(String k){
   cache.remove(k);cache.remove("model:|"+k);refresh=true;
  }
- private void queueChoice(){
+ private void queueChoice(){rememberDraft("Texture selection updated",this::queueSelection);}
+ private void queueSelection(){
   burst=System.nanoTime();burstX=mx;burstY=my;
   if(viewing==null||sources.isEmpty())return;
   var choice=sources.get(sourceIndex);
@@ -1220,14 +1219,14 @@ public final class Menu extends Screen {
  private void undoAll(){
   long now=System.currentTimeMillis();
   if(now>undoUntil){undoUntil=now+3000;return;}
-  MixDraft.picks.clear();undoUntil=0;shapes.clear();cache.clear();status="Pending choices cleared.";results(false);
+  rememberDraft("Queue cleared",MixDraft.picks::clear);undoUntil=0;shapes.clear();cache.clear();status="Pending choices cleared.";results(false);
  }
  private void controlsForAnimation(){
   if(clip==null||viewing==null)return;
   button(clip.playing?"Pause":"Play",512,554,85,36,clip.playing,()->clip.toggle());
   button("‹",605,554,40,36,false,()->clip.seek(clip.step-1));
   button("›",894,554,40,36,false,()->clip.seek(clip.step+1));
-  hit(654,551,230,41,()->{slider=6;slide();});
+  dragHit(654,551,230,41,()->{slider=6;slide();});
   timelineBar();
  }
  private void timelineBar(){
@@ -1380,7 +1379,7 @@ public final class Menu extends Screen {
   }
   }
   endViewport(cards,details?685:936);
-  if(matches.isEmpty())text("No matching textures",331,269,19,DIM,true,320);
+  if(matches.isEmpty())empty(249,269,"No matching textures","Try another name or clear the filter.");
   if(sourceList&&details&&!matches.isEmpty())sourceDrawer();
   else if(details&&!matches.isEmpty()){
    var entry=creative.entries.get(selectedCard);
@@ -1409,7 +1408,7 @@ public final class Menu extends Screen {
    button("›",901,355,36,39,false,()->source(1));
    boolean overSource=hit(751,355,144,39,this::openSources);
    box(751,355,144,39,12,overSource?tint(BG,ac,.17f):BTN);
-   text(sel.label(),759,380,13,TEXT,true,111);
+   text(sel.label(),759,380,13,TEXT,true,104);
    stroke(1.6f,ac);path(875,372,880,377,885,372);
    if(viewing!=null){
     action(showingDraw?"Edit stage":clip==null?"Edit pixels":"Edit frame",3,709,403,228,42,false,this::editSelection);
@@ -1619,6 +1618,7 @@ public final class Menu extends Screen {
   int base=save?ac:active?tint(BG,ac,.24f):BTN;
   if(hovered&&!disabled)base=tint(base,save?contrast(base):ac,.11f);
   box(a,b,w,h,h,base);
+  rim(a,b,w,h,h,tint(base,TEXT,.105f));
   if(hovered&&!disabled||active&&!save)rim(a,b,w,h,h,tint(base,ac,hovered?.76f:.42f));
   int fg=save?contrast(base):disabled?tint(BG,TEXT,.39f):active?tint(ac,TEXT,.33f):TEXT;
   int size=save?(label.length()>13?14:16):w<90?13:14;
@@ -1627,6 +1627,10 @@ public final class Menu extends Screen {
   int start=a+Math.max(4,(w-g.getFontMetrics().stringWidth(label)-(check?28:0))/2);
   if(check){symbol(start,b+h/2-12,7,fg);start+=28;}
   text(label,start,b+h/2+size/3,size,fg,true,a+w-start-3);
+  if(label.startsWith("#")&&label.endsWith("|")){
+   rim(a,b,w,h,h,tint(TEXT,ac,.35f));
+   if(input.length()==6){stroke(2,TEXT);path(a+w-21,b+h/2,a+w-17,b+h/2+4,a+w-10,b+h/2-5);}
+  }
  }
  private void caption(String title,int x,int y){text(title,x,y,12,DIM,true,200);}
  private void studio(){
@@ -1870,7 +1874,7 @@ public final class Menu extends Screen {
     bound.model().draw(studioSurface,studioDepth,bound.images(),0,0,384,384,yaw,pitch,modelZoom);
     g.drawImage(studioSurface,239,107,null);
    }else new ModelView(g,239,107,384,384,yaw,pitch,modelZoom,cube).renderTexture(artKey,shown,sides);
-   hit(239,107,384,384,()->{pickingFace=cubeArt();faceStartX=mx;faceStartY=my;turning=true;lastX=mx;lastY=my;});
+   dragHit(239,107,384,384,()->{pickingFace=cubeArt();faceStartX=mx;faceStartY=my;turning=true;lastX=mx;lastY=my;});
   }else{
   var clip=g.getClip();g.clipRect(239,107,384,384);
   box(239,107,384,384,0,0xff090910);
@@ -2000,8 +2004,8 @@ public final class Menu extends Screen {
    button(picking?"Cancel":"Pick",846,172,94,32,picking,()->{picking=!picking;studioModel=false;status=picking?"Click a pixel to pick and copy its color.":"";});
    button("Copy hex",846,212,94,32,false,()->copyHex(ink));
   }
-  hit(x-radius,y-radius,2*radius,2*radius,()->{slider=3;adjustWheel();});
-  hit(x+radius+9,y-radius,28,2*radius,()->{slider=4;adjustWheel();});
+  dragHit(x-radius,y-radius,2*radius,2*radius,()->{slider=3;adjustWheel();});
+  dragHit(x+radius+9,y-radius,28,2*radius,()->{slider=4;adjustWheel();});
  }
  private void adjustWheel(){
   if(slider==3){vh=(float)(Math.atan2(my-wy,mx-wx)/(2*Math.PI));vs=(float)Math.min(1,Math.hypot(mx-wx,my-wy)/wr);if(vb<.01f)vb=1;}
@@ -2077,7 +2081,30 @@ public final class Menu extends Screen {
    if(k==256){gesture=null;painting=false;history(false);}
    return true;
   }
-  if(!binding&&(key.modifiers()&2)!=0&&(k==70||k==75)&&pending==null&&lib!=null){
+  if(palette)return commandKey(k,key.modifiers());
+  if(!binding&&pending==null&&lib!=null&&!switching&&!turning&&!panning&&slider==0){
+   if(k==75&&(key.modifiers()&10)!=0){
+    palette=true;command="";keyboardHit=null;held=false;rebuildCommands();return true;
+   }
+   if(k==258&&!hits.isEmpty()){
+    var stops=hits.stream().filter(h->!dragOnly.contains(h)&&h.h>=15).toList();
+    if(stops.isEmpty())return true;
+    int idx=-1;
+    for(int i=0;i<stops.size();i++)if(same(stops.get(i),keyboardHit))idx=i;
+    boolean back=(key.modifiers()&1)!=0;
+    focus=0;focusView=viewKey();
+    keyboardHit=stops.get(Math.floorMod((idx<0&&back?0:idx)+(back?-1:1),stops.size()));
+    refresh=true;return true;
+   }
+   if(keyboardHit!=null&&focus==0&&(k==257||k==335||k==32)){
+    for(Hit h:hits)if(!dragOnly.contains(h)&&same(h,keyboardHit)){
+     keyboardHit=null;refresh=true;h.fn.run();
+     if(carry!=0)finishCarry();
+     slider=0;return true;
+    }
+   }
+  }
+  if(!binding&&(key.modifiers()&10)!=0&&k==70&&pending==null&&lib!=null){
    if(selected>=0)focus=1;
    else if(page==0||page>=4){if(page==6)go(0);if(page==0){reviewing=false;}focus=5;}
    else {if(page!=3)browseMode(1,null);search();}
@@ -2124,7 +2151,7 @@ public final class Menu extends Screen {
     if(input.length()!=6){status="Enter all six hex digits.";return true;}
     int color=0xff000000|Integer.parseInt(input,16);
     if(focus==2)ink=color;else{setColor(color);saveSettings();}
-    focus=0;status="Color updated.";
+    focus=0;status="Color updated.";notifyUser(status);
    }
    return true;
   }
@@ -2135,6 +2162,10 @@ public final class Menu extends Screen {
   return super.keyPressed(key);
  }
  public boolean charTyped(CharInput key){
+  if(palette){
+   if((key.modifiers()&10)==0&&command.length()<40){command+=key.asString();rebuildCommands();}
+   return true;
+  }
   if(focus==0)return false;refresh=true;
   if(focus==5){cursor=0;findScroll.reset();if(packQuery.length()<36)packQuery+=key.asString();packsScroll.reset();return true;}
   if(focus==4){details=false;if(filter.length()<48){filter+=key.asString();results(true);}return true;}
@@ -2146,6 +2177,7 @@ public final class Menu extends Screen {
   int u=mx,v=my;
   cursorX=(a-x)*960/ww+inset();cursorY=(b-y)*600/hh;
   mx=(int)Math.floor(cursorX);my=(int)Math.floor(cursorY);
+  if(palette){if(mx!=u||my!=v)for(var r:hits)if(r.inside(u,v)!=r.inside(mx,my)){refresh=true;break;}return;}
   if(page==1&&canvas!=null&&smoothInk()&&(over(mx,my)||over(u,v))&&(u!=mx||v!=my))refresh=true;
   if(mx!=u||my!=v){
    if(edit&&canvas!=null&&(over(mx,my)!=over(u,v)||over(mx,my)&&(px(mx)!=px(u)||py(my)!=py(v)))||slider!=0)refresh=true;
@@ -2157,16 +2189,31 @@ public final class Menu extends Screen {
   return (page==1&&edit&&studioModel&&mx>=239&&mx<623&&my>=107&&my<491);
  }
  public boolean mouseClicked(Click click,boolean twice){
+  if(palette){
+   pointer(click.x(),click.y());
+   if(mx<inset()+198||mx>=inset()+762||my<80||my>=80+paletteHeight())runCommand(-1);
+   else if(click.button()==0&&my>=164&&(my-164)%46<42&&my<440){
+    int i=firstCommand+(my-164)/46;if(i<commands.size())runCommand(i);
+   }
+   return true;
+  }
+  keyboardHit=null;pressed=null;
   if(carry!=0)cancelCarry();
   if(switching||lastView!=viewKey()||gesture!=null&&painting)return true;
   pointer(click.x(),click.y());smoothX=aimX=mx;smoothY=aimY=my;dragTime=System.nanoTime();painting=false;refresh=true;focus=0;binding=false;
+  if(until>0&&page==1&&over(mx,my)&&previousDraft==null)until=0;
+  if(until>0&&mx>=inset()+298&&mx<inset()+662&&my>=478&&my<526){
+   if(mx>=inset()+574&&mx<inset()+654&&my>=485&&my<519)revert();
+   else until=0;
+   return true;
+  }
   if(page==1&&(my<17||my>=59||mx<510||mx>=665))resetUntil=0;
   sectionUntil=0;
   dots.pulse(click.x(),click.y());
   if(page==3&&click.button()==1&&pending==null&&my>=117&&my<537){
    for(var card:visibleCards)if(mx>=card.x()&&mx<card.x()+card.w()&&my>=card.y()&&my<card.y()+CARD_HEIGHT){
     String key=texture(card.key());
-    toggleOverride(key);
+    rememberDraft("Texture selection updated",()->toggleOverride(key));
     return true;
    }
   }
@@ -2196,7 +2243,7 @@ public final class Menu extends Screen {
    if(tool==1&&click.button()==0){point(prevX,prevY,(opacity<<24)|(ink&0xffffff),true);return true;}
    painting=true;stroke(click.button());return true;
   }
-  if(click.button()==0)for(Hit h:hits)if(h.inside(mx,my)){h.fn.run();return true;}
+  if(click.button()==0)for(Hit h:hits)if(h.inside(mx,my)){held=true;pressed=h;h.fn.run();return true;}
   return true;
  }
  private static boolean smooth=true;
@@ -2229,6 +2276,7 @@ public final class Menu extends Screen {
   mx=rawX;my=rawY;
  }
  public boolean mouseDragged(Click click,double dx,double dy){
+  if(palette)return true;
   pointer(click.x(),click.y());
   if(carry!=0){motion();return true;}
   if(pickingFace&&Math.hypot(mx-faceStartX,my-faceStartY)>4)pickingFace=false;
@@ -2246,6 +2294,8 @@ public final class Menu extends Screen {
   if(slider!=0){slide();refresh=true;}return true;
  }
  public boolean mouseReleased(Click click){
+  if(held){held=false;refresh=true;}
+  if(palette)return true;
   if(carry!=0&&click.button()==0){pointer(click.x(),click.y());motion();finishCarry();return true;}
   if(gesture!=null&&painting){
    pointer(click.x(),click.y());moveGesture();gesture=null;painting=false;return true;
@@ -2316,7 +2366,180 @@ public final class Menu extends Screen {
  private boolean drawToken;
  private Panel.Smooth token;
  private static final net.minecraft.util.Identifier TOKEN=net.minecraft.util.Identifier.of("weaponmixer","drag");
+ private boolean palette,held;
+ private String command="";
+ private int highlight,firstCommand;
+ private final List<Result> commands=new ArrayList<>();
+ private Hit keyboardHit,pressed;
+ private int focusView;
+ private String notice="";
+ private long until;
+ private Map<String,MixDraft.Pick> previousDraft,currentDraft;
+ private void notifyUser(String label){
+  notice=label;until=System.nanoTime()+3900000000L;previousDraft=currentDraft=null;refresh=true;
+ }
+ private void rememberDraft(String label,Runnable change){
+  var before=new LinkedHashMap<>(MixDraft.picks);
+  change.run();
+  if(before.equals(MixDraft.picks))return;
+  notifyUser(label);previousDraft=before;currentDraft=Map.copyOf(MixDraft.picks);
+ }
+ private void revert(){
+  if(previousDraft==null||!MixDraft.picks.equals(currentDraft)||System.nanoTime()>=until)return;
+  MixDraft.picks.clear();MixDraft.picks.putAll(previousDraft);
+  shapes.clear();cache.clear();studioOptions=null;
+  if(page==3){results(false);if(details&&!target.isEmpty())choose(target);}
+  status="";notifyUser("Change undone");
+ }
+ private void glass(int a,int b,int w,int h,int radius){
+  box(a-5,b+5,w+10,h+7,radius+8,0x10000000);
+  box(a-2,b+2,w+4,h+4,radius+4,0x23000000);
+  int surface=tint(BG,TEXT,.052f);
+  gradient(a,b,w,h,radius,(tint(surface,TEXT,.038f)&0xffffff)|0xed000000,(surface&0xffffff)|0xf4000000);
+  rim(a,b,w,h,radius,tint(BG,TEXT,.21f));
+ }
+ private void empty(int a,int b,String title,String hint){
+  int shade=tint(BG,TEXT,.08f);
+  box(a,b-36,60,60,60,shade);
+  stroke(1.7f,DIM);
+  g.drawOval(a+15,b-22,23,23);path(a+35,b-2,a+45,b+8);
+  stroke(2,ac);path(a+22,b-10,a+31,b-10);
+  text(title,a+80,b-7,17,TEXT,true,395);
+  text(hint,a+80,b+16,13,DIM,false,395);
+ }
+ private void visit(int id){
+  if(page==1&&playback!=null)playStrip();
+  if(id==3)browseMode(0,null);
+  else if(id==7){go(0);openList(2);}
+  else go(id);
+ }
+ private void rebuildCommands(){
+  commands.clear();firstCommand=highlight=0;
+  String q=Catalog.normalize(command);
+  for(int id:SECTIONS)if(Catalog.normalize(TAB_NAME[id]).contains(q))
+   commands.add(new Result(TAB_NAME[id],"Go to",null,()->visit(id),0));
+  if("review changes".contains(q))commands.add(new Result("Review changes","Mix",null,()->{visit(0);reviewing=true;},0));
+  if("saved textures".contains(q))commands.add(new Result("Saved textures","Library",null,()->browseMode(2,null),0));
+  if(!q.isBlank()){
+   String oldQuery=packQuery;boolean oldReview=reviewing;
+   try{reviewing=false;packQuery=command;collectResults();commands.addAll(foundRows);}
+   finally{packQuery=oldQuery;reviewing=oldReview;lastFind=null;}
+  }
+  refresh=true;
+ }
+ private void moveCommand(int step){
+  highlight=Math.clamp(highlight+step,0,Math.max(0,commands.size()-1));
+  firstCommand=Math.clamp(firstCommand,Math.max(0,highlight-5),highlight);refresh=true;
+ }
+ private void runCommand(int index){
+  palette=false;refresh=true;
+  if(index>=0&&index<commands.size()){focus=0;packQuery="";commands.get(index).open().run();}
+ }
+ private int paletteHeight(){return 134+46*Math.clamp(commands.size(),2,6);}
+ private void showCommands(){
+  int a=inset()+198;
+  hits.clear();clipTop=-60;clipBottom=600;
+  int bottom=80+paletteHeight();
+  // Blur the background at low resolution, keeping text in the dialog sharp.
+  var sample=new BufferedImage(240,165,2);
+  var blur=sample.createGraphics();
+  blur.setColor(new Color(BG));blur.fillRect(0,0,240,165);
+  blur.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+  blur.drawImage(screen,0,0,240,165,null);blur.dispose();
+  float[] kernel={.06f,.12f,.2f,.24f,.2f,.12f,.06f};
+  for(int axis:new int[]{1,7}){
+   var k=new java.awt.image.Kernel(axis,7/axis,kernel);
+   sample=new java.awt.image.ConvolveOp(k,java.awt.image.ConvolveOp.EDGE_NO_OP,null).filter(sample,null);
+  }
+  g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+  g.drawImage(sample,inset(),-60,960,660,null);
+  box(inset(),-60,960,660,0,(BG&0xffffff)|0x85000000);
+  glass(a,80,564,paletteHeight(),34);
+  int edge=tint(TEXT,ac,.38f);
+  box(a+18,98,528,52,22,BG);rim(a+18,98,528,52,22,edge);
+  symbol(a+34,112,13,edge);
+  text(command.isEmpty()?"Find a page, texture, mode or pack":command+"|",a+70,130,16,command.isEmpty()?DIM:TEXT,false,408);
+  text("Esc",a+497,130,13,DIM,true,42);
+  if(commands.isEmpty())empty(a+42,215,"No results","Try a shorter name or another spelling.");
+  for(int i=firstCommand;i<Math.min(commands.size(),firstCommand+6);i++){
+   int y=164+(i-firstCommand)*46,n=i;
+   Result r=commands.get(i);
+   boolean over=hit(a+18,y,528,42,()->runCommand(n));
+   if(over||i==highlight)box(a+18,y,528,42,16,tint(BG,TEXT,i==highlight?.16f:.10f));
+   if(i==highlight)box(a+19,y+10,3,22,3,edge);
+   text(r.title(),a+36,y+27,15,TEXT,i==highlight,330);
+   text(r.kind(),a+392,y+27,13,DIM,false,145);
+  }
+  box(a+22,bottom-40,520,1,0,LINE);
+  text("↑ ↓  Navigate      Enter  Open      Esc  Cancel",a+32,bottom-14,13,DIM,false,480);
+ }
+ private boolean commandKey(int k,int mods){
+  if(k==256||k==75&&(mods&10)!=0)runCommand(-1);
+  else if(k==264||k==265||k==258)moveCommand(k==265||k==258&&(mods&1)!=0?-1:1);
+  else if(k==257||k==335){if(!commands.isEmpty())runCommand(highlight);}
+  else if(k==259&&!command.isEmpty()){command=command.substring(0,command.offsetByCodePoints(command.length(),-1));rebuildCommands();}
+  return true;
+ }
+ private boolean same(Hit a,Hit b){return a!=null&&b!=null&&a.x==b.x&&a.y==b.y&&a.w==b.w&&a.h==b.h;}
+ private final BufferedImage toast=new BufferedImage(1140,204,2);
+ private Panel.Smooth toastTexture;
+ private static final net.minecraft.util.Identifier NOTICE=net.minecraft.util.Identifier.of("weaponmixer","notice");
+ private void prepareToast(){
+  var original=g;
+  g=toast.createGraphics();g.setRenderingHints(original.getRenderingHints());
+  g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,1140,204);g.setComposite(AlphaComposite.SrcOver);
+  g.scale(3,3);g.translate(-inset()-290,-470);
+  int a=inset()+298;
+  boolean undoable=previousDraft!=null&&MixDraft.picks.equals(currentDraft);
+  glass(a,478,364,48,30);
+  symbol(a+14,490,7,TEXT);text(notice,a+48,508,14,TEXT,true,undoable?215:300);
+  if(undoable){
+   var undoButton=new Hit(a+276,485,80,34,this::revert);
+   boolean over=undoButton.inside(mx,my)||same(keyboardHit,undoButton);
+   box(a+276,485,80,34,34,over?TEXT:BTN);
+   centered("Undo",a+316,507,14,over?BG:TEXT,true);
+   hits.addFirst(undoButton);
+  }
+  g.dispose();g=original;
+  if(toastTexture==null||toastTexture.getImage()==null){
+   toastTexture=new Panel.Smooth(1140,204);
+   client.getTextureManager().registerTexture(NOTICE,toastTexture);
+  }
+  Panel.copy(toast,toastTexture);
+ }
+ private void drawToast(DrawContext c,long now){
+  if(toastTexture==null||palette||until<=now||pending!=null||switching)return;
+  float fade=smooth?ease(Math.min((until-now)/190000000f,(now-until+3900000000L)/130000000f)):1;
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,NOTICE,x+ww*290/960,y+hh*470/600,0f,0f,ww*380/960,hh*68/600,1140,204,1140,204,Math.round(255*fade)<<24|0xffffff);
+ }
+ private void finishUi(){
+  if(palette){showCommands();return;}
+  if(until>0)prepareToast();
+  if(focusView!=viewKey())keyboardHit=null;
+  Hit active=held?pressed:keyboardHit;
+  if(active!=null)for(Hit h:hits)if(same(active,h)){
+   int r=h.h<=46?h.h:20;
+   if(held)box(h.x+1,h.y+1,h.w-2,h.h-2,r,(TEXT&0xffffff)|0x20000000);
+   else{
+    stroke(3,BG);g.drawRoundRect(h.x-2,h.y-2,h.w+4,h.h+4,r,r);
+    stroke(1.6f,tint(TEXT,ac,.32f));g.drawRoundRect(h.x-2,h.y-2,h.w+4,h.h+4,r,r);
+   }
+   break;
+  }
+ }
+ private double tabCenter=-1,tabGoal;
+ private long tabTime;
+ private void indicator(DrawContext c,long now){
+  double dt=Math.max(0,now-tabTime)/1e9;tabTime=now;
+  if(tabCenter<0||!smooth)tabCenter=tabGoal;
+  else tabCenter+=(tabGoal-tabCenter)*(1-Math.exp(-dt*19));
+  int cx=x+(int)Math.round(tabCenter*ww/960.),base=y-Math.max(1,hh/200),r=Math.max(4,ww/65);
+  c.fill(cx-r,base,cx+r,base+Math.max(1,hh/420),tint(TEXT,ac,.42f));
+ }
+
+
  private void ghost(){
+  finishUi();
   if(moving&&dropZone())rim(carry==3?708:239,carry==3?128:107,carry==3?230:384,carry==3?174:384,18,ac);
  }
  // The moving thumbnail is independent of the 4K panel and never steals its hit tests.
@@ -2381,6 +2604,7 @@ public final class Menu extends Screen {
   return true;
  }
  public boolean mouseScrolled(double a,double b,double h,double v){
+  if(palette){moveCommand((int)-Math.signum(v));return true;}
   pointer(a,b);
   if(carry!=0)return true;
   if(pending!=null||lib==null||switching||painting||v==0)return true;
@@ -2434,31 +2658,35 @@ public final class Menu extends Screen {
    if(side!=0){frameFirst=Math.clamp(frameFirst+side,0,Math.max(0,editingClip.order.length-5));edgeTime=now+170000000L;refresh=true;}
   }
   transition(now);glide(now);
-  if(page==1&&playback!=null&&playback.advance(now))refresh=true;
+  if(!palette&&page==1&&playback!=null&&playback.advance(now))refresh=true;
   if(smooth&&(moving||turning||panning||slider!=0)&&(Math.round(smoothX)!=aimX||Math.round(smoothY)!=aimY))advanceDrag(false);
+  if(until>0&&now>=until){until=0;previousDraft=currentDraft=null;refresh=true;}
   if(undoUntil>0&&System.currentTimeMillis()>undoUntil){undoUntil=0;refresh=true;}
   if(resetUntil>0&&System.currentTimeMillis()>resetUntil){resetUntil=0;refresh=true;}
   if(taps>0&&System.currentTimeMillis()>deadline){taps=0;refresh=true;}
   if(!switching&&(refresh||(chroma&&page!=3&&now-last>50000000L))){
    renderInset=inset();drawUi();Panel.upload(screen);if(entered==now)entered=System.nanoTime();refresh=false;last=now;
   }
-  if(!switching)animatePreview(now);
+  if(!switching&&!palette)animatePreview(now);
   {
    int light=light(now);
    float fade=1-light/255f;
    c.fill(0,0,width,height,BG);
    dots.draw(c,width,height,client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()),TEXT,now,255);
    int top=hh/10,tw=screen.getWidth(),th=screen.getHeight(),header=th/11;
+   if(palette)c.fill(0,0,width,height,BG);
    c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y-top,0f,0f,ww,top,tw,header,tw,th,0xffffffff);
    float lift=direction*(switching?-1:1)*height*.025f*fade*fade;
    var matrix=c.getMatrices();matrix.pushMatrix();
    matrix.translate(0,lift);
    c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y,0f,(float)header,ww,hh,tw,th-header,tw,th,light<<24|0xffffff);
-   if(pending==null)spin.draw(c,x-(int)Math.round(renderInset*ww/960.),y,ww,hh,now,light);
-   if(selected==2&&pending==null&&!switching)skyView.draw(c,x,y,ww,hh,now,light);
+   if(!palette&&pending==null)spin.draw(c,x-(int)Math.round(renderInset*ww/960.),y,ww,hh,now,light);
+   if(!palette&&selected==2&&pending==null&&!switching)skyView.draw(c,x,y,ww,hh,now,light);
    feedback(c,now);matrix.popMatrix();
    drawCarry(c);
-   if(page==6&&pending==null&&!switching)welcome.draw(c,x,y,ww,hh,now-welcomeStart,greeting,clock,TEXT,DIM);
+   if(!palette&&pending==null)indicator(c,now);
+   drawToast(c,now);
+   if(!palette&&page==6&&pending==null&&!switching)welcome.draw(c,x,y,ww,hh,now-welcomeStart,greeting,clock,TEXT,DIM);
 
   }
  }

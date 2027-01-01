@@ -1,4 +1,4 @@
-# Helium Textures 2.2.1
+# Helium Textures 2.3.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
@@ -57,7 +57,7 @@ Textures shows three columns of large previews. Select a card for a two-column g
 
 ## Quick find
 
-On Game modes, press Ctrl+K or click search. Type an item, mode or pack name. Enter opens the first result. Click the source name between the arrows in Textures to compare available pack previews and queue one. Back returns to Game modes, where Review picks lets you remove individual changes before Save & apply.
+Press Ctrl+K or Cmd+K anywhere in the menu to find pages, packs, game modes and textures. Use the arrow keys and Enter to open a result, or Escape to cancel. Tab and Shift+Tab move between visible controls. On Game modes, press Ctrl+F or click search. Type an item, mode or pack name. Enter opens the first result. Click the source name between the arrows in Textures to compare available pack previews and queue one. Back returns to Game modes, where Review picks lets you remove individual changes before Save & apply.
 
 ## Studio layout
 
@@ -71,7 +71,7 @@ Choose a supported sword, axe, pickaxe or other handheld tool in Textures → Ed
 
 Choose a supported cube or log in Textures → Edit pixels. Select a face thumbnail or click a visible face in 3D to open its flat canvas. Drag to rotate. Copy face to… sends the active image to another side. Copy to all faces keeps the six sides independently editable. Static square textures up to 1024 px are supported for indexed cube and column models. Flat items and custom shapes use the normal sprite tools.
 
-Favorites appear first in Game modes. Ctrl+K or Ctrl+F focuses search. Smooth dragging also controls short selection effects.
+Favorites appear first in Game modes. Ctrl+F focuses local search. After a texture choice, use Undo in the notification to restore the previous queue before applying. Smooth dragging also controls short selection effects.
 
 ## UI textures
 
@@ -100,7 +100,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find Helium-Textures-2.2.1-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find Helium-Textures-2.3.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

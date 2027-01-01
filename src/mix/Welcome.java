@@ -36,7 +36,7 @@ final class Welcome {
    g.setFont(Type.face(Font.BOLD,68));
    double scale=Math.min(1,1060./Math.max(1,g.getFontMetrics().stringWidth(message)));
    g.setFont(g.getFont().deriveFont((float)(68*scale)));g.setColor(new Color(text,true));g.drawString(title,0,clock?98:150);
-   g.setFont(Type.face(Font.PLAIN,55));g.setColor(new Color(dim,true));g.drawString(date,0,greet?204:145);
+   g.setFont(Type.face(Font.PLAIN,55));g.setColor(new Color(dim,true));Type.draw(g,date,0,greet?204:145);
    g.dispose();Panel.copy(image,texture);previous=key;
   }
   c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+w*24/960,y+h*12/600,0f,0f,w*270/960,h*63/600,1080,252,1080,252,0xffffffff);
