@@ -156,14 +156,16 @@ public final class Menu extends Screen {
   if(selected>=0){selected=-1;status="";if(fromWeapons){fromWeapons=false;browse();}return;}
   if(page!=0){nav(0);return;}
   if(columns&&modeGrid){modeGrid=false;status="";return;}
-  if(dirty){nav(1);status="Unsaved drawing. Save or use Discard to close.";return;}
+  if(dirty)parkDrawing();
   client.setScreen(parent);
  }
  private void nav(int target){
   if(target!=page||target==0)clearFind();
   if(lib==null)return; if(page==target&&selected<0){if(target==0)preview();return;}
   fromWeapons=false;selected=-1;focus=0;binding=false;taps=0;discard=false;page=target;edit=target==1;
-  if(edit&&canvas==null)load();
+  if(edit&&editRequested&&details&&!matches.isEmpty()&&viewing!=null)editSelection();
+  else if(edit&&canvas==null&&!drafts.isEmpty())resumeDrawing(drafts.lastEntry().getKey());
+  else if(edit&&canvas==null)load();
   else if(target==0){preview();status="";}
   else if(target==2)status="Your preferences save automatically.";
  }
@@ -500,7 +502,7 @@ public final class Menu extends Screen {
   sideEntry(164,"Textures",14,false,()->browseMode(0,null));
   sideEntry(209,"Favorites",17,page==5,()->go(5));
   box(23,269,158,1,0,0xff252733);
-  sideEntry(286,"Pixel studio"+(dirty?" *":""),3,page==1,()->nav(1));
+  sideEntry(286,"Pixel studio"+(dirty||!drafts.isEmpty()?" *":""),3,page==1,()->nav(1));
   sideEntry(331,"Custom skies",1,selected==2,()->{nav(0);openList(2);});
   sideEntry(376,"Appearance",2,page==2,()->nav(2));
   box(23,492,158,1,0,0xff252733);
@@ -879,7 +881,7 @@ public final class Menu extends Screen {
   modeDelta=0;results(false);status="";
  }
  private void results(boolean reset){
-  sections.clear();sourceList=false;
+  sections.clear();sourceList=false;editRequested=false;
   int top=0,landing=-1;
   var found=new LinkedHashSet<String>();
   String[] terms=Catalog.normalize(filter).split(" ");
@@ -1125,7 +1127,7 @@ public final class Menu extends Screen {
   box(a,578,w,5,5,LINE);box(a,578,Math.max(3,(clip.step+1)*w/clip.order.length),5,5,ac);
  }
  private void openSources(){
-  sourceList=true;sourceScroll.limit(sources.size()*52-342);
+  editRequested=true;sourceList=true;sourceScroll.limit(sources.size()*52-342);
   sourceScroll.at=sourceScroll.to=Math.clamp(sourceIndex*52-105,0,sourceScroll.max);
  }
  private void previewImage(){
@@ -1162,7 +1164,7 @@ public final class Menu extends Screen {
   for(String p:Variants.all(key))if(lib.saved.contains(p)&&!lib.off.contains(p))return true;
   return false;
  }
- private boolean details;
+ private boolean details,editRequested;
  private void heading(Section part,int left,int right,int baseline){
   int j=part.id();
   String name=sectionName(j);
@@ -1302,10 +1304,7 @@ public final class Menu extends Screen {
    text(sel.label(),759,380,13,TEXT,true,111);
    stroke(1.6f,ac);path(875,372,880,377,885,372);
    if(viewing!=null){
-    action(showingDraw?"Edit stage":clip==null?"Edit pixels":"Edit frame",3,709,403,228,42,false,()->{
-     if(dirty){nav(1);status="Save or discard this drawing first.";return;}
-     if(showingDraw){clip.seek(clip.step);openArt(poses[clip.tile()],stages[clip.tile()]);}else{openArt(Variants.available(target,sel,lib),viewing);setSides(edgeArt()?viewingFaces:cubeArt()?(viewingFaces!=null?viewingFaces:initialFaces(sel)):null);}
-    });
+    action(showingDraw?"Edit stage":clip==null?"Edit pixels":"Edit frame",3,709,403,228,42,false,this::editSelection);
     if(multi)button(applyGroup?(Faces.supports(target)?"All faces":"All stages"):"Base only",709,453,112,40,applyGroup,()->{applyGroup=!applyGroup;queueChoice();});
     int a=multi?827:709,w=multi?110:228;
     if(queued)button("Undo pick",a,453,w,40,false,()->undoChoice(target));
@@ -1363,16 +1362,53 @@ public final class Menu extends Screen {
  private boolean panning;
  private int lastX,lastY;
  private static final int[] SIZES={16,32,64,128,256};
- private void openArt(String key,Catalog.ImageData data){
-  if(dirty){nav(1);status="Save this drawing or click Discard before switching.";return;}
+ // Keep unsaved work per texture for this Minecraft session, separate from the pack queue.
+ private record Drawing(Step current,Step original,int width,int height,List<Step> undo,List<Step> redo){}
+ private static final LinkedHashMap<String,Drawing> drafts=new LinkedHashMap<>();
+ private void parkDrawing(){
+  if(!dirty)return;
+  if(sides!=null)sides[face]=canvas;
+  drafts.putLast(artKey,new Drawing(state(),original,nativeWidth,nativeHeight,List.copyOf(undo),List.copyOf(redo)));
+  dirty=false;
+ }
+ private void enterStudio(){
+  page=1;edit=true;selected=-1;focus=0;refresh=true;
+  editRequested=discard=painting=panning=picking=pickingFace=turning=studioModel=flatTransform=false;
+  confirmFlatten=0;slider=0;resetModel();
   if(clip!=null&&clip.playing)clip.toggle();
+ }
+ private void resumeDrawing(String key){
+  var drawing=drafts.remove(key);
+  if(drawing==null)return;
+  parkDrawing();enterStudio();
+  artKey=key;nativeWidth=drawing.width();nativeHeight=drawing.height();
+  original=drawing.original();baseline=original.image();
+  undo.clear();undo.addAll(drawing.undo());redo.clear();redo.addAll(drawing.redo());
+  restoreStep(drawing.current());dirty=true;
+  status="Resumed "+Catalog.title(key)+"   ·   Unsaved draft";
+ }
+ private void editSelection(){
+  var choice=sources.get(sourceIndex);
+  boolean stage=showingDraw&&clip!=null;
+  int index=stage?clip.tile():0;
+  String key=stage?poses[index]:Variants.available(target,choice,lib);
+  if(dirty&&key.equals(artKey)){
+   enterStudio();status="Unsaved draft   ·   Discard to load a different source.";return;
+  }
+  if(drafts.containsKey(key)){resumeDrawing(key);return;}
+  parkDrawing();
+  openArt(key,stage?stages[index]:viewing);
+  if(!stage)setSides(edgeArt()?viewingFaces:cubeArt()?(viewingFaces!=null?viewingFaces:initialFaces(choice)):null);
+  if(!drafts.isEmpty())status="Other drafts stay here until you quit Minecraft.";
+ }
+ private void openArt(String key,Catalog.ImageData data){
+  enterStudio();
   frameEdits.clear();playback=null;confirmFlatten=0;still=false;
   editingClip=Timeline.parse(data.image(),data.meta());
   editTile=editingClip==null?0:(data==viewing&&clip!=null?clip.tile():editingClip.tile());
   artKey=key;artMeta=data.meta();baseline=editingClip==null?data.image():editingClip.frame(editTile);canvas=cloneImage(baseline);
   nativeWidth=canvas.getWidth();nativeHeight=canvas.getHeight();
-  dirty=false;discard=false;page=1;edit=true;selected=-1;focus=0;undo.clear();redo.clear();fitView();
-  studioModel=false;setSides(null);
+  dirty=false;undo.clear();redo.clear();fitView();setSides(null);
   status=editingClip!=null?"Paused for painting   ·   Switch frames below the color tools.":"Left paint  ·  Right erase  ·  Middle sample  ·  Scroll zoom";
  }
  private void setSides(BufferedImage[] loaded){
@@ -1510,7 +1546,8 @@ public final class Menu extends Screen {
   editor();
   box(21,566,8,8,8,dirty?ac:DIM);
   String note=status.isBlank()?(dirty?"Unsaved changes":"Left paint   ·   Right erase   ·   Middle sample"):status;
-  text(note,41,575,14,status.startsWith("Error")?0xffff878d:DIM,false,596);
+  text(note,41,575,14,status.startsWith("Error")?0xffff878d:DIM,false,drafts.isEmpty()?596:430);
+  if(!drafts.isEmpty())button("Next draft ("+drafts.size()+")",480,551,162,39,false,()->resumeDrawing(drafts.firstEntry().getKey()));
   if(dirty)button(discard?"Confirm":"Discard",652,551,102,39,discard,this::resetDrawing);
   button("Save & apply",763,551,173,39,true,this::saveArt);
  }
