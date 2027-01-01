@@ -5,6 +5,20 @@ import java.nio.charset.StandardCharsets;
 import com.google.gson.*;
 
 record FrameStrip(BufferedImage image,byte[] meta,int selected) {
+ static int delay(Timeline clip,int step){
+  return (int)(clip.ends[step]-(step==0?0:clip.ends[step-1]));
+ }
+ // Move one occurrence, keeping the original tile sheet and per-step timing.
+ static byte[] move(Timeline clip,byte[] meta,int from,int to){
+  var root=JsonParser.parseString(new String(meta,StandardCharsets.UTF_8)).getAsJsonObject();
+  var frames=new JsonArray();
+  var order=new java.util.ArrayList<Integer>();
+  for(int i=0;i<clip.order.length;i++)order.add(i);
+  order.add(to,order.remove(from));
+  for(int step:order)append(frames,clip.order[step],delay(clip,step));
+  root.getAsJsonObject("animation").add("frames",frames);
+  return root.toString().getBytes(StandardCharsets.UTF_8);
+ }
  static int ticks(Timeline clip,int tile){
   if(clip!=null)for(int i=0;i<clip.order.length;i++)
    if(clip.order[i]==tile)return (int)(clip.ends[i]-(i==0?0:clip.ends[i-1]));

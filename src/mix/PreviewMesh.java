@@ -2,6 +2,11 @@ package mix;
 
 import java.awt.image.*;
 import java.util.*;
+import net.minecraft.block.*;
+import net.minecraft.client.render.entity.model.EntityModelLayers;
+import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.BlockItem;
 import java.util.function.Function;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.item.ItemRenderState;
@@ -32,6 +37,26 @@ final class PreviewMesh {
   try{
    var state=new Capture();
    var client=MinecraftClient.getInstance();
+   if(stack.getItem() instanceof BlockItem item){
+    var block=item.getBlock();
+    String name=net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getPath();
+    if(name.endsWith("_bed")||name.endsWith("chest")||name.equals("bell")){
+     String texture=Creative.textures.get(name).stream().filter(k->k.contains("/entity/")).findFirst().orElseThrow();
+     if(name.endsWith("_bed")){
+      result.part(EntityModelLayers.BED_HEAD,texture,true,0);
+      result.part(EntityModelLayers.BED_FOOT,texture,true,1);
+     }else if(name.equals("bell")){
+      result.part(EntityModelLayers.BELL,texture,false,0);
+      result.block(block.getDefaultState(),0);
+     }else result.part(EntityModelLayers.CHEST,texture,false,0);
+    }else if(block instanceof PlantBlock||block instanceof AbstractPlantBlock||block instanceof AbstractRailBlock||block instanceof TorchBlock||block instanceof VineBlock){
+     var base=block.getDefaultState();
+     result.block(base,0);
+     var half=net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF;
+     if(base.contains(half))result.block(base.with(half,net.minecraft.block.enums.DoubleBlockHalf.UPPER),1);
+    }
+    if(!result.faces.isEmpty()){result.center();return result;}
+   }
    client.getItemModelManager().clearAndUpdate(state,stack,ItemDisplayContext.GUI,client.world,client.player,0);
    for(var layer:state.layers)for(var q:layer.getQuads()){
     if(result.faces.size()>=512)return new PreviewMesh();
@@ -50,6 +75,37 @@ final class PreviewMesh {
   return result;
  }
  // These inventory items are drawn by special renderers, with an unfolded entity texture.
+ private void part(EntityModelLayer layer,String texture,boolean bed,int offset){
+  var model=MinecraftClient.getInstance().getLoadedEntityModels().getModelPart(layer);
+  model.forEachCuboid(new MatrixStack(),(entry,path,index,box)->{
+   for(var quad:box.sides){
+    Point[] points=new Point[4];
+    for(int i=0;i<4;i++){
+     var v=quad.vertices()[i];
+     var p=entry.getPositionMatrix().transformPosition(new org.joml.Vector3f(v.worldX(),v.worldY(),v.worldZ()));
+     points[i]=new Point(p.x,bed?-p.z:p.y,bed?p.y+offset:p.z,v.u(),v.v());
+    }
+    faces.add(new Face(points[0],points[1],points[3],texture,-1,true));
+   }
+  });
+ }
+ private void block(BlockState state,int dy){
+  var client=MinecraftClient.getInstance();
+  var parts=client.getBlockRenderManager().getModel(state).getParts(net.minecraft.util.math.random.Random.create(42L));
+  for(var part:parts){
+   var quads=new ArrayList<>(part.getQuads(null));
+   for(var d:net.minecraft.util.math.Direction.values())quads.addAll(part.getQuads(d));
+   for(var q:quads){
+    if(faces.size()>=512)throw new IllegalArgumentException("Oversized model");
+    var id=q.sprite().getContents().getId();
+    int tint=q.tintIndex()<0?-1:client.getBlockColors().getColor(state,null,null,q.tintIndex());
+    faces.add(new Face(lift(q,0,dy),lift(q,1,dy),lift(q,3,dy),Catalog.ROOT+id.getPath()+".png",tint,q.shade()));
+   }
+  }
+ }
+ private static Point lift(BakedQuad q,int i,int dy){
+  var p=point(q,i);return new Point(p.x,p.y+dy,p.z,p.u,p.v);
+ }
  private void special(String id){
   boolean box=!id.equals("conduit");
   String texture=Creative.textures.get(id).stream().filter(k->k.contains("/entity/")).findFirst().orElseThrow();
@@ -97,9 +153,12 @@ final class PreviewMesh {
 
  // Orthographic rasterization with a local depth buffer for intersecting rails, posts and steps.
  void draw(BufferedImage atlas,float[] depth,BufferedImage[] images,int left,int top,int w,int h,double angle){
+  draw(atlas,depth,images,left,top,w,h,angle,.42,1);
+ }
+ void draw(BufferedImage atlas,float[] depth,BufferedImage[] images,int left,int top,int w,int h,double angle,double pitch,double zoom){
   int[] out=((DataBufferInt)atlas.getRaster().getDataBuffer()).getData();
   int stride=atlas.getWidth();
-  double c=Math.cos(angle),s=Math.sin(angle),p=Math.cos(.42),q=Math.sin(.42),size=scale*Math.min(w,h);
+  double c=Math.cos(angle),s=Math.sin(angle),p=Math.cos(pitch),q=Math.sin(pitch),size=scale*zoom*Math.min(w,h);
   Arrays.fill(depth,0,w*h,Float.NEGATIVE_INFINITY);
   for(int i=0;i<faces.size();i++){
    Face f=faces.get(i);Point a=f.a,b=f.b,d=f.d;

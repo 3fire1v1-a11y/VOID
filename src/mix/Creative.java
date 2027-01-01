@@ -47,7 +47,7 @@ final class Creative {
   }
   if(!extra.isEmpty())name=extra.toString().strip();
   String token="#"+entries.size();
-  entries.put(token,new Entry(id,name,Catalog.normalize(id+" "+name+" "+String.join(" ",keys)),stack,keys));
+  entries.put(token,new Entry(id,name,Catalog.normalize(id+" "+name+" "+String.join(" ",keys.stream().flatMap(k->Variants.all(k).stream()).toList())),stack,keys));
   byId.putIfAbsent(id,entries.get(token));
   list.add(token);
   for(var k:keys)shared.computeIfAbsent(k,z->new HashSet<>()).add(id);

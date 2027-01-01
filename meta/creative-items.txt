@@ -74,7 +74,7 @@ beehive block/beehive_side block/beehive_end block/beehive_front block/beehive_f
 beetroot item/beetroot
 beetroot_seeds item/beetroot_seeds
 beetroot_soup item/beetroot_soup
-bell item/bell
+bell entity/bell/bell_body item/bell
 big_dripleaf block/big_dripleaf_side block/big_dripleaf_top block/big_dripleaf_stem block/big_dripleaf_tip
 birch_boat item/birch_boat
 birch_button block/birch_planks

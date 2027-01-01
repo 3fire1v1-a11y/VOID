@@ -29,6 +29,7 @@ final class Variants {
   });
  }
  static int priority(String n,String k){
+  if(k.endsWith("/sunflower_front.png"))return 0;
   if(k.equals(n+".png")||k.equals(n+"_standby.png"))return 0;
   if(k.contains("_pulling_")||k.contains("_side")||k.endsWith("_still.png"))return 1;
   if(k.endsWith("_bottom.png"))return 3;

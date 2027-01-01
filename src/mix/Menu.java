@@ -65,7 +65,7 @@ public final class Menu extends Screen {
  private void apply(boolean includePicks){
   try{
    int count=includePicks?MixDraft.picks.size():0;
-   shapes.clear();cache.clear();
+   studioOptions=null;shapes.clear();cache.clear();
    if(includePicks)MixDraft.commit(lib);else lib.build();
    var pm=client.getResourcePackManager();
    String id="file/"+Library.NAME;
@@ -94,7 +94,7 @@ public final class Menu extends Screen {
   if(ready)return;ready=true;
   if(!Files.isRegularFile(prefs()))return;
   try(var in=Files.newInputStream(prefs())){
-   Properties p=new Properties();p.load(in);modeStars.addAll(Arrays.asList(p.getProperty("modes","").split(",")));modeStars.remove("");hot=Integer.parseInt(p.getProperty("key","297"));accent=Integer.parseInt(p.getProperty("accent",""+accent));
+   Properties p=new Properties();p.load(in);restoreOrder(p.getProperty("tabs",""));modeStars.addAll(Arrays.asList(p.getProperty("modes","").split(",")));modeStars.remove("");hot=Integer.parseInt(p.getProperty("key","297"));accent=Integer.parseInt(p.getProperty("accent",""+accent));
    autoHide=Boolean.parseBoolean(p.getProperty("hideTextureSidebar","false"));
    smooth=Boolean.parseBoolean(p.getProperty("smooth","true"));
    SkyExport.halfK=Boolean.parseBoolean(p.getProperty("sky512","false"));
@@ -118,7 +118,7 @@ public final class Menu extends Screen {
  }
  private void saveSettings(){
   try{Files.createDirectories(prefs().getParent());try(var out=Files.newOutputStream(prefs())){
-   Properties p=new Properties();p.setProperty("key",""+hot);p.setProperty("accent",""+accent);p.setProperty("speed",""+speed);p.setProperty("chroma",""+chroma);p.setProperty("classic6",""+columns);
+   Properties p=new Properties();p.setProperty("tabs",Arrays.toString(SECTIONS));p.setProperty("key",""+hot);p.setProperty("accent",""+accent);p.setProperty("speed",""+speed);p.setProperty("chroma",""+chroma);p.setProperty("classic6",""+columns);
 
    p.setProperty("base",""+surface);p.setProperty("buttons",""+controls);p.setProperty("text",""+letters);p.setProperty("quality",""+resolution);
    for(int i=0;i<3;i++){p.setProperty("x"+i,""+cx[i]);p.setProperty("row"+i,""+cy[i]);p.setProperty("fold"+i,""+folded[i]);}
@@ -318,15 +318,17 @@ public final class Menu extends Screen {
   ac=chroma?Color.HSBtoRGB(phase,.48f,1):accent;
   g.translate(-inset(),60);
   if(lib!=null&&pending==null)navigation();
-  if(page==6&&lib!=null&&pending==null){landing();g.dispose();return;}
-  if(page==3&&lib!=null&&pending==null){library();g.dispose();return;}
+  if(page==6&&lib!=null&&pending==null){landing();ghost();g.dispose();return;}
+  if(page==3&&lib!=null&&pending==null){library();ghost();g.dispose();return;}
 
-  if(dashboard()){dashboardUi(phase);g.dispose();return;}
+  if(dashboard()){dashboardUi(phase);ghost();g.dispose();return;}
   if(pending!=null){frame(310,261,340,78,22);symbol(332,289,14,ac);text(status,371,308,17,TEXT,false,265);g.dispose();return;}
-  if(page==1&&selected<0&&canvas!=null)studio();else workbench();g.dispose();
+  if(page==1&&selected<0&&canvas!=null)studio();else workbench();ghost();g.dispose();
  }
  private Library.Source restrict;
  private boolean turning;
+ private final BufferedImage studioSurface=new BufferedImage(384,384,2);
+ private final float[] studioDepth=new float[384*384];
  private double yaw=.64,pitch=.41,modelZoom=1;private boolean studioModel;
  private BufferedImage[] viewingFaces;
  private final Glide cards=new Glide(),packsScroll=new Glide(),choicesScroll=new Glide(),modes=new Glide();
@@ -452,6 +454,7 @@ public final class Menu extends Screen {
  private void glide(long now){
   double dt=Math.clamp((now-scrollTime)*1e-9,.001,.05);scrollTime=now;
   double f=1-Math.exp(-dt*17);
+  if(page==1&&studioModel)refresh|=studioScroll.step(f);
   if(selected>=0)refresh|=choicesScroll.step(f);
   else if(page==3){
    moveSidebar(now,f);
@@ -503,26 +506,30 @@ public final class Menu extends Screen {
  private void navigation(){
   int origin=inset();
   clipTop=-60;
-  int[] ids={6,3,1,2,0,5,7,4};
-  String[] names={"Home","Textures","Pixel studio","Appearance","Game modes","Favorites","Skies","Packs"};
-  int[] widths={64,78,94,104,104,84,58,66};
+  int[] ids=SECTIONS;
   int a=origin+154;
   box(a-5,-52,662,44,44,BTN);rim(a-5,-52,662,44,44,LINE);
   for(int i=0;i<ids.length;i++){
-   int id=ids[i],w=widths[i];
+   int id=ids[i],w=TAB_WIDTH[id];
    boolean active=SECTIONS[section()]==id;
-   boolean hover=hit(a,-47,w,34,()->{
+   boolean hover=hit(a,-47,w,34,()->arm(1,id,TAB_NAME[id],null,()->{
     if(page==1&&playback!=null)playStrip();
     if(id==3)browseMode(0,null);
     else if(id==7){go(0);openList(2);}
     else go(id);
-   });
+   }));
    if(active||hover)box(a,-47,w,34,34,active?TEXT:tint(BTN,TEXT,.09f));
-   centered(names[i],a+w/2,-25,13,active?BG:hover?TEXT:DIM,active);
+   centered(TAB_NAME[id],a+w/2,-25,13,active?BG:hover?TEXT:DIM,active);
    a+=w;
   }
   if(Updates.status.startsWith("Restart")&&page!=2)
    pill(Updates.status,origin+816,-47,141,34,false,()->nav(2));
+  if(moving&&carry==1){
+   int pos=tabSlot(),left=origin+154;
+   for(int i=0;i<pos;i++)left+=TAB_WIDTH[ids[i]];
+   if(pos>sectionIndex(carried))left+=TAB_WIDTH[ids[pos]];
+   box(left-2,-48,4,36,4,ac);
+  }
   clipTop=0;
  }
  private void landing(){
@@ -613,10 +620,11 @@ public final class Menu extends Screen {
   packQuery="";reviewing=false;focus=0;findScroll.reset();cursor=0;lastFind=null;refresh=true;
  }
  private void openTexture(String key){
-  String typed=packQuery;clearFind();restrict=null;motionOnly=false;category=18;target="";cards.reset();
+  key=Variants.root(key);String typed=packQuery;clearFind();restrict=null;motionOnly=false;category=18;target="";cards.reset();
   filter=typed.isBlank()?Catalog.title(key):typed;
   browse();
-  String match=matches.stream().filter(t->texture(t).equals(key)).findFirst().orElse(key);
+  String wanted=key;
+  String match=matches.stream().filter(t->texture(t).equals(wanted)).findFirst().orElse(key);
   if(matches.contains(match)){
    details=true;pickCard(match);openSources();cards.at=cards.to=Math.min(cards.max,matches.indexOf(match)/5*124);
   }
@@ -713,17 +721,17 @@ public final class Menu extends Screen {
   var selectedEntry=creative.entries.get(selectedCard);
   text(selectedEntry==null?Catalog.title(target):selectedEntry.name(),709,109,16,TEXT,true,185);
   quiet("",6,900,80,42,false,()->sourceList=false);
-  caption("CHOOSE A SOURCE",709,142);
-  String hoverName="Select to queue a texture";sourceScroll.limit(sources.size()*52-5-337);
-  viewport(154,491);
+  previewImage();
+  String hoverName="Click or drag onto the preview";sourceScroll.limit(sources.size()*52-5-180);
+  viewport(311,491);
   for(int i=sourceScroll.pos()/52;i<sources.size();i++){
-   int index=i,y=154+52*i-sourceScroll.pos();if(y>=491)break;
+   int index=i,y=311+52*i-sourceScroll.pos();if(y>=491)break;
    var option=sources.get(i);boolean active=sourceIndex==i;
-   boolean over=hit(704,y,230,47,()->{sourceList=false;sourceIndex=index;source(0);queueChoice();});
-   box(704,y,230,47,11,active?tint(BG,ac,.19f):over?tint(BG,ac,.1f):BTN);
    var thumbnail=sample(Variants.available(target,option,lib),option);
+   boolean over=hit(704,y,230,47,()->arm(3,index,option.label(),thumbnail,()->{sourceList=false;sourceIndex=index;source(0);queueChoice();}));
+   box(704,y,230,47,11,active?tint(BG,ac,.19f):over?tint(BG,ac,.1f):BTN);
    if(UiAssets.gui(target))fit(thumbnail,711,y+5,36,36);
-   else spin.add(model(selectedEntry,target,thumbnail,option),target,thumbnail,null,711,y+5,36,154,491);
+   else spin.add(model(selectedEntry,target,thumbnail,option),target,thumbnail,null,711,y+5,36,311,491);
    text(option.label(),753,y+29,13,active?ac:TEXT,true,151);
    if(active)symbol(905,y+11,7,ac);
    if(over)hoverName=option.label();
@@ -852,9 +860,9 @@ public final class Menu extends Screen {
  private final Map<String,PreviewMesh> shapes=new HashMap<>();
  private PreviewMesh.Bound model(Creative.Entry entry,String key,BufferedImage image,Catalog.Choice choice){
   if(Flames.is(key))return null;
-  if(image==null||!(key.startsWith(Catalog.BLOCK)||key.startsWith(Catalog.ROOT+"entity/shulker/")||key.endsWith("/conduit/base.png")))return null;
+  if(creative==null||image==null||!(key.startsWith(Catalog.ROOT+"entity/")||key.startsWith(Catalog.BLOCK)))return null;
   if(entry==null){
-   var owners=creative.shared.get(key);
+   var owners=creative.shared.get(Variants.root(key));
    entry=creative.byId.get(owners!=null&&owners.size()==1?owners.iterator().next():Faces.name(key));
   }
   if(entry==null)return null;
@@ -862,7 +870,7 @@ public final class Menu extends Screen {
   var mesh=shapes.computeIfAbsent(entry.id(),id->PreviewMesh.capture(stack));
   String primary=choice==null?key:Variants.available(key,choice,lib);
   return mesh.bind(part->{
-   if(part.equals(primary)&&!part.contains("/entity/"))return image;
+   if(part.equals(primary))return image;
    // A partial pack may supply only one face. Keep the other faces on their normal textures.
    var source=choice;
    if(source==null){
@@ -901,7 +909,7 @@ public final class Menu extends Screen {
    var im=Library.decode(Catalog.read(part,choice,lib));
    int w=im.getWidth(),h=im.getHeight();
    if(h>w&&h%w==0&&(k.startsWith(Library.ITEM)||k.contains("/block/")))h=w;
-   double scale=Math.min(1,(UiAssets.gui(k)?128.:48.)/Math.max(w,h));
+   double scale=Math.min(1,(UiAssets.gui(k)||k.contains("/entity/")?128.:48.)/Math.max(w,h));
    result=new BufferedImage(Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),2);
    var gg=result.createGraphics();gg.drawImage(im,0,0,result.getWidth(),result.getHeight(),0,0,w,h,null);gg.dispose();
   }catch(Exception ignored){}
@@ -1033,25 +1041,29 @@ public final class Menu extends Screen {
   }catch(IllegalArgumentException ex){status=ex.getMessage();}
  }
  private void playStrip(){
-  if(playback!=null){navigateFrame(playback.tile()-editTile);return;}
+  if(playback!=null){jumpStep(playback.step);return;}
   playback=Timeline.parse(saveSheet(),artMeta);
   if(playback!=null)playback.toggle();
   status="Previewing animation. Pause or select a frame to paint.";
  }
  private void animationBar(){
-  int count=editingClip.count,current=playback==null?editTile:playback.tile();
+  int count=editingClip.order.length,current=playback==null?stepForTile():playback.step;
   if(still){caption("STILL IMAGE",665,435);text("Only the selected frame will be saved.",665,470,13,DIM,false,275);return;}
   caption("FRAME  "+(current+1)+" / "+count,665,433);
   button("−",801,412,30,30,false,()->editStrip(0,-1));
-  text(FrameStrip.ticks(editingClip,current)+" ticks",838,433,13,ac,true,70);
+  text(FrameStrip.delay(editingClip,current)+" ticks",838,433,13,ac,true,70);
   button("+",910,412,30,30,false,()->editStrip(0,1));
   button("‹",665,448,27,42,false,()->navigateFrame(-1));
-  int first=Math.clamp(current-2,0,Math.max(0,count-5));
+  if(carry!=2)frameFirst=Math.clamp(current-2,0,Math.max(0,count-5));
+  int first=frameFirst;
   for(int j=0;j<5&&first+j<count;j++){
    int id=first+j,a=697+j*43;
-   boolean hot=hit(a,448,39,42,()->navigateFrame(id-editTile));
+   int tile=editingClip.order[id];
+   var thumb=frameEdits.getOrDefault(tile,editingClip.frame(tile));
+   boolean hot=hit(a,448,39,42,()->{playback=null;arm(2,id,"",thumb,()->jumpStep(id));});
    box(a,448,39,42,8,id==current?tint(BG,ac,.2f):BTN);
-   fit(frameEdits.getOrDefault(id,editingClip.frame(id)),a+4,453,31,31);
+   fit(thumb,a+4,453,31,31);
+   if(moving&&carry==2&&frameSlot()==id)box(a,444,39,3,3,ac);
    if(hot||id==current)rim(a,448,39,42,8,ac);
   }
   button("›",913,448,27,42,false,()->navigateFrame(1));
@@ -1059,13 +1071,26 @@ public final class Menu extends Screen {
   button("+ Frame",747,498,103,33,false,()->editStrip(1,0));
   button("Delete",857,498,83,33,false,()->editStrip(-1,0));
  }
- private void navigateFrame(int delta){
+ private int stepForTile(){
+  if(editingClip.tile()==editTile)return editingClip.step;
+  for(int i=0;i<editingClip.order.length;i++)if(editingClip.order[i]==editTile)return i;
+  return 0;
+ }
+ private void moveFrame(int from,int to){
+  if(from==to)return;
+  var meta=FrameStrip.move(editingClip,artMeta,from,to);
+  var next=Timeline.parse(editingClip.sheet,meta);
+  if(next==null)return;
+  snapshot();artMeta=meta;editingClip=next;jumpStep(to);
+ }
+ private void navigateFrame(int delta){jumpStep((playback==null?stepForTile():playback.step)+delta);}
+ private void jumpStep(int step){
   playback=null;
   if(editingClip==null||still)return;
-  editTile=Math.floorMod(editTile+delta,editingClip.count);
+  editingClip.seek(step);editTile=editingClip.tile();
   canvas=frameEdits.getOrDefault(editTile,editingClip.frame(editTile));
   studioModel=false;painting=false;discard=false;refresh=true;
-  status="Frame "+(editTile+1)+" of "+editingClip.count+"   ·   Changes stay in this drawing until saved.";
+  status="Frame "+(editingClip.step+1)+" of "+editingClip.order.length+"   ·   Changes stay in this drawing until saved.";
  }
  private void toggleStill(){
   snapshot();still=!still;
@@ -1174,8 +1199,8 @@ public final class Menu extends Screen {
   box(a,578,w,5,5,LINE);box(a,578,Math.max(3,(clip.step+1)*w/clip.order.length),5,5,ac);
  }
  private void openSources(){
-  editRequested=true;sourceList=true;sourceScroll.limit(sources.size()*52-342);
-  sourceScroll.at=sourceScroll.to=Math.clamp(sourceIndex*52-105,0,sourceScroll.max);
+  editRequested=true;sourceList=true;sourceScroll.limit(sources.size()*52-185);
+  sourceScroll.at=sourceScroll.to=Math.clamp(sourceIndex*52-52,0,sourceScroll.max);
  }
  private void previewImage(){
   box(708,128,230,174,16,tint(BG,ac,.045f));rim(708,128,230,174,16,LINE);
@@ -1368,7 +1393,7 @@ public final class Menu extends Screen {
    if(tip==null&&status.isEmpty())tip="Checked cards are pending   ·   Right-click to undo";
   }
   if(!details&&tip==null&&status.isEmpty())tip=autoHide?"Hover the left edge for modes   ·   Scroll to browse":"Scroll to browse   ·   Click a section to jump   ·   Right-click to disable";
-  if(details&&sourceList)text("Choose a source to preview it and add it to your mix.",113,577,14,DIM,false,740);
+  if(details&&sourceList)text("Click a source or drag it onto the preview to queue it.",113,577,14,DIM,false,740);
   else if(details&&status.startsWith("Error:"))text(status,details?110:25,577,13,TEXT,false,390);
   else if(details&&creative.entries.containsKey(selectedCard)){
    if(clip==null)text(tip==null?status:tip,512,577,13,DIM,false,416);
@@ -1419,7 +1444,7 @@ public final class Menu extends Screen {
   dirty=false;
  }
  private void enterStudio(){
-  resetUntil=0;page=1;edit=true;selected=-1;focus=0;refresh=true;
+  studioOptions=null;resetUntil=0;page=1;edit=true;selected=-1;focus=0;refresh=true;
   editRequested=discard=painting=panning=picking=pickingFace=turning=studioModel=flatTransform=false;
   gesture=null;tool=0;freehand=false;confirmFlatten=0;slider=0;resetModel();
   if(clip!=null&&clip.playing)clip.toggle();
@@ -1480,9 +1505,9 @@ public final class Menu extends Screen {
  private int tool,mirror,face;private static int brush=1;private int edgeBrush=1;
  private static boolean grid=true,round;private boolean faceCopy,flatTransform;
  private BufferedImage[] sides,baseSides;
- private record Step(BufferedImage image,BufferedImage[] sides,int face,int tile,Map<Integer,BufferedImage> edits,boolean still,Timeline timeline,byte[] meta){}
- private Step state(){return new Step(canvas,sides==null?null:sides.clone(),face,editTile,Map.copyOf(frameEdits),still,editingClip,artMeta);}
- private void restoreStep(Step s){playback=null;editingClip=s.timeline();artMeta=s.meta();editTile=s.tile();frameEdits.clear();frameEdits.putAll(s.edits());still=s.still();canvas=s.image();sides=s.sides()==null?null:s.sides().clone();face=s.face();faceCopy=false;fitView();}
+ private record Step(BufferedImage image,BufferedImage[] sides,int face,int tile,Map<Integer,BufferedImage> edits,boolean still,Timeline timeline,byte[] meta,int width,int height){}
+ private Step state(){return new Step(canvas,sides==null?null:sides.clone(),face,editTile,Map.copyOf(frameEdits),still,editingClip,artMeta,nativeWidth,nativeHeight);}
+ private void restoreStep(Step s){playback=null;nativeWidth=s.width();nativeHeight=s.height();editingClip=s.timeline();artMeta=s.meta();editTile=s.tile();frameEdits.clear();frameEdits.putAll(s.edits());still=s.still();canvas=s.image();sides=s.sides()==null?null:s.sides().clone();face=s.face();faceCopy=false;fitView();}
  private Step original;
  private void snapshot(){
   playback=null;
@@ -1575,7 +1600,14 @@ public final class Menu extends Screen {
   box(215,70,424,466,26,tint(BG,TEXT,.024f));rim(215,70,424,466,26,LINE);
   box(12,542,936,54,24,CARD);
   text("Pixel studio",17,43,24,TEXT,true,155);
-  text("/   "+Catalog.title(artKey),176,42,16,DIM,false,298);
+  text("/   "+Catalog.title(artKey),176,42,16,DIM,false,140);
+  boolean confirm=resetUntil>System.currentTimeMillis();
+  boolean hoverReset=hit(325,17,152,36,this::resetApplied);
+  int warn=contrast(BG)==0xff09090c?0xffa43d12:0xffffb480;
+  box(325,17,152,36,36,confirm?warn:tint(BG,warn,hoverReset?.24f:.12f));
+  rim(325,17,152,36,36,warn);
+  symbol(335,23,8,confirm?BG:warn);
+  centered(confirm?"Confirm reset":"Reset texture",412,40,14,confirm?BG:warn,true);
   button("Paint",487,17,75,36,!studioModel,()->setModel(false));
   button("3D",566,17,60,36,studioModel,()->setModel(true));
   if(editingClip!=null)button(still?"Restore":"Still",630,17,91,36,still,this::toggleStill);
@@ -1593,8 +1625,6 @@ public final class Menu extends Screen {
   String note=status.isBlank()?(dirty?"Unsaved changes":"Left paint   ·   Right erase   ·   Middle sample"):status;
   text(note,41,575,14,status.startsWith("Error")?0xffff878d:DIM,false,drafts.isEmpty()?(dirty?465:580):300);
   if(!drafts.isEmpty())button("Next draft ("+drafts.size()+")",350,551,158,39,false,()->resumeDrawing(drafts.firstEntry().getKey()));
-  if(lib.art&&lib.saved.contains(artKey)&&!lib.off.contains(artKey))
-   button(resetUntil>System.currentTimeMillis()?"Confirm reset":"Reset texture",dirty?522:637,551,118,39,false,this::resetApplied);
   if(dirty)button(discard?"Confirm":"Discard",652,551,102,39,discard,this::resetDrawing);
   button("Save & apply",763,551,173,39,true,this::saveArt);
  }
@@ -1615,7 +1645,47 @@ public final class Menu extends Screen {
   freehand=smoothMode;studioModel=false;picking=false;
   status=freehand?(expandInk()?"Grid off   ·   First stroke expands this texture to 256 × 256.":"Grid off   ·   Smooth strokes at the current resolution."):"Pixel brush   ·   Toggle Grid beside the brush.";
  }
+ private final Glide studioScroll=new Glide();
+ private List<Catalog.Choice> studioOptions;
+ private String studioKey="";
+ private void studioSources(){
+  if(!artKey.equals(studioKey)||studioOptions==null){
+   studioOptions=Catalog.options(lib,artKey).stream().filter(c->switch(c.mode()){
+    case 2 -> lib.saved.contains(artKey);
+    case 3 -> c.pack().all.containsKey(artKey);
+    default -> true;
+   }).toList();studioKey=artKey;studioScroll.reset();
+  }
+  caption("DRAG ONTO MODEL",16,98);
+  studioScroll.limit(studioOptions.size()*48-192);
+  viewport(108,300);
+  for(int i=studioScroll.pos()/48;i<studioOptions.size();i++){
+   int b=108+48*i-studioScroll.pos(),index=i;if(b>=300)break;
+   var choice=studioOptions.get(i);
+   var key=artKey;
+   var icon=sample(key,choice);
+   boolean hot=hit(15,b,175,44,()->arm(4,index,choice.label(),icon,()->importSource(key,choice)));
+   box(15,b,175,44,15,hot?tint(BTN,ac,.14f):BTN);
+   fit(icon,20,b+6,32,32);text(choice.label(),58,b+27,13,TEXT,true,127);
+  }
+  endViewport(studioScroll,194);
+ }
+ private void importSource(String key,Catalog.Choice choice){
+  try{
+   if(!key.equals(artKey))throw new IOException("Choose the matching texture part first.");
+   var data=Catalog.image(key,choice,lib);
+   var loaded=choice.mode()==2?Faces.load(lib,key):null;
+   snapshot();frameEdits.clear();artMeta=data.meta();editingClip=Timeline.parse(data.image(),artMeta);
+   editTile=editingClip==null?0:editingClip.tile();still=false;flatTransform=false;
+   canvas=cloneImage(editingClip==null?data.image():editingClip.frame(editTile));
+   nativeWidth=canvas.getWidth();nativeHeight=canvas.getHeight();
+   face=0;faceCopy=false;sides=loaded!=null?loaded:initialFaces(choice);
+   if(sides!=null)canvas=sides[0];
+   fitView();status=choice.label()+"   ·   Undo or Save & apply";
+  }catch(Exception e){error(e);}
+ }
  private void toolShelf(){
+  if(studioModel)studioSources();else{
   button("Pixels",16,78,85,30,!smoothInk(),()->drawingMode(false));
   button("Freehand",106,78,85,30,smoothInk(),()->drawingMode(true));
   for(int i=0;i<3;i++){int j=i;button(new String[]{"Pen","Fill","Erase"}[i],16+i*60,114,55,31,i==tool&&!picking,()->{picking=false;tool=j;studioModel=false;});}
@@ -1629,6 +1699,7 @@ public final class Menu extends Screen {
   }
   button("Flip X",16,270,85,34,false,()->transform(0));
   button("Flip Y",106,270,85,34,false,()->transform(1));
+  }
   boolean can=cubeArt();
   caption(can||edgeArt()?"LAYER":"COPY HALF",16,338);
   if(edgeArt()){
@@ -1764,7 +1835,14 @@ public final class Menu extends Screen {
   if(studioModel){
    box(239,107,384,384,18,tint(BG,ac,.04f));
    boolean cube=artKey.startsWith(Catalog.BLOCK);
-   new ModelView(g,239,107,384,384,yaw,pitch,modelZoom,cube).renderTexture(artKey,shown,sides);
+   if(creative==null)creative=new Creative(client);
+   var entry=creative.entries.get(selectedCard);
+   var bound=sides!=null||cubeArt()?null:model(entry!=null&&entry.parts().contains(artKey)?entry:null,artKey,shown,null);
+   if(bound!=null){
+    Arrays.fill(((java.awt.image.DataBufferInt)studioSurface.getRaster().getDataBuffer()).getData(),0);
+    bound.model().draw(studioSurface,studioDepth,bound.images(),0,0,384,384,yaw,pitch,modelZoom);
+    g.drawImage(studioSurface,239,107,null);
+   }else new ModelView(g,239,107,384,384,yaw,pitch,modelZoom,cube).renderTexture(artKey,shown,sides);
    hit(239,107,384,384,()->{pickingFace=cubeArt();faceStartX=mx;faceStartY=my;turning=true;lastX=mx;lastY=my;});
   }else{
   var clip=g.getClip();g.clipRect(239,107,384,384);
@@ -1814,6 +1892,13 @@ public final class Menu extends Screen {
  }
  private long resetUntil;
  private void resetApplied(){
+  if(!lib.art||!lib.saved.contains(artKey)||lib.off.contains(artKey)){
+   if(!dirty){status="No applied edit to reset.";return;}
+   if(resetUntil<=System.currentTimeMillis()){
+    resetUntil=System.currentTimeMillis()+4500;status="Reset this draft to its starting texture?";return;
+   }
+   resetUntil=0;discard=true;resetDrawing();return;
+  }
   if(resetUntil<=System.currentTimeMillis()){
    resetUntil=System.currentTimeMillis()+4500;
    status=dirty?"Discard changes and reset?":"Reset to active packs? Saved art stays available.";return;
@@ -1847,7 +1932,7 @@ public final class Menu extends Screen {
     if(editingClip==null)editTile=0;
     restrict=null;motionOnly=false;
    }
-   original=state();baseline=canvas;shapes.clear();cache.clear();dirty=false;discard=false;
+   studioOptions=null;original=state();baseline=canvas;shapes.clear();cache.clear();dirty=false;discard=false;
    apply();preview();
    if(status.startsWith("Mix applied"))status="Saved "+Catalog.title(artKey)+"   ·   "+canvas.getWidth()+" × "+canvas.getHeight()+" px";
   }catch(Exception e){error(e);}
@@ -2067,6 +2152,7 @@ public final class Menu extends Screen {
  }
 
  public boolean keyPressed(KeyInput key){
+  if(carry!=0){if(key.key()==256)cancelCarry();return true;}
   int k=key.key();
   if(painting&&gesture!=null){
    if(k==256){gesture=null;painting=false;history(false);}
@@ -2152,9 +2238,10 @@ public final class Menu extends Screen {
   return (page==1&&edit&&studioModel&&mx>=239&&mx<623&&my>=107&&my<491);
  }
  public boolean mouseClicked(Click click,boolean twice){
+  if(carry!=0)cancelCarry();
   if(switching||lastView!=viewKey()||gesture!=null&&painting)return true;
   pointer(click.x(),click.y());smoothX=aimX=mx;smoothY=aimY=my;dragTime=System.nanoTime();painting=false;refresh=true;focus=0;binding=false;
-  if(page==1&&(my<551||my>590||mx<(dirty?522:637)||mx>=(dirty?640:755)))resetUntil=0;
+  if(page==1&&(my<17||my>=53||mx<325||mx>=477))resetUntil=0;
   sectionUntil=0;
   dots.pulse(click.x(),click.y());
   if(page==3&&click.button()==1&&pending==null&&my>=117&&my<537){
@@ -2228,6 +2315,7 @@ public final class Menu extends Screen {
  }
  public boolean mouseDragged(Click click,double dx,double dy){
   pointer(click.x(),click.y());
+  if(carry!=0){motion();return true;}
   if(pickingFace&&Math.hypot(mx-faceStartX,my-faceStartY)>4)pickingFace=false;
   if(turning||panning||drag>=0||slider!=0){
    aimX=mx;aimY=my;
@@ -2244,6 +2332,7 @@ public final class Menu extends Screen {
   if(slider!=0){slide();refresh=true;}return true;
  }
  public boolean mouseReleased(Click click){
+  if(carry!=0&&click.button()==0){pointer(click.x(),click.y());motion();finishCarry();return true;}
   if(gesture!=null&&painting){
    pointer(click.x(),click.y());moveGesture();gesture=null;painting=false;return true;
   }
@@ -2262,6 +2351,65 @@ public final class Menu extends Screen {
   turning=false;panning=false;if(slider==1||slider==2||((slider==3||slider==4)&&themeWheel)||drag>=0)saveSettings();drag=-1;slider=0;painting=false;return true;
  }
  // One wheel gesture can continue through sections until the pointer moves or rests.
+ private static final String[] TAB_NAME={"Game modes","Pixel studio","Appearance","Textures","Packs","Favorites","Home","Skies"};
+ private static final int[] TAB_WIDTH={104,94,104,78,66,84,64,58};
+ private static void restoreOrder(String order){
+  try{
+   int[] parsed=Arrays.stream(order.replace("[","").replace("]","").split(",")).mapToInt(v->Integer.parseInt(v.strip())).toArray();
+   if(parsed.length==8&&Arrays.stream(parsed).distinct().count()==8&&Arrays.stream(parsed).allMatch(v->v>=0&&v<8))
+    System.arraycopy(parsed,0,SECTIONS,0,8);
+  }catch(NumberFormatException ignored){}
+ }
+ private static int sectionIndex(int id){
+  for(int i=0;i<SECTIONS.length;i++)if(SECTIONS[i]==id)return i;
+  return 0;
+ }
+ private int tabSlot(){
+  int a=inset()+154;
+  for(int i=0;i<8;i++){a+=TAB_WIDTH[SECTIONS[i]];if(mx<a)return i;}
+  return 7;
+ }
+ private int carry,carried,pickX,pickY,frameFirst;
+ private boolean moving;
+ private String carryLabel;
+ private BufferedImage carryIcon;
+ private Runnable tap;
+ private long edgeTime;
+ private void arm(int kind,int index,String label,BufferedImage icon,Runnable click){
+  carry=kind;carried=index;pickX=mx;pickY=my;carryLabel=label;carryIcon=icon;tap=click;moving=false;
+ }
+ private void motion(){
+  if(!moving&&Math.hypot(mx-pickX,my-pickY)>4)moving=true;
+  if(moving)refresh=true;
+ }
+ private void cancelCarry(){carry=0;tap=null;carryIcon=null;moving=false;refresh=true;}
+ private boolean dropZone(){
+  return carry==3&&mx>=708&&mx<=938&&my>=128&&my<=302||
+         carry==4&&mx>=239&&mx<623&&my>=107&&my<491;
+ }
+ private int frameSlot(){return Math.clamp(frameFirst+Math.clamp((mx-697)/43,0,4),0,editingClip.order.length-1);}
+ private void finishCarry(){
+  try{
+   if(!moving){tap.run();return;}
+   if(carry==1&&my<16){
+    int from=sectionIndex(carried),to=tabSlot();
+    if(from<to)System.arraycopy(SECTIONS,from+1,SECTIONS,from,to-from);
+    if(from>to)System.arraycopy(SECTIONS,to,SECTIONS,to+1,from-to);
+    SECTIONS[to]=carried;saveSettings();
+   }else if(carry==2&&my>=432&&my<=502&&mx>=659&&mx<945)moveFrame(carried,frameSlot());
+   else if(dropZone())tap.run();
+  }finally{cancelCarry();}
+ }
+ private void ghost(){
+  if(!moving)return;
+  int w=carry==1?TAB_WIDTH[carried]+12:carry==2?48:170;
+  int a=Math.clamp(mx-w/2,inset()+4,inset()+956-w),b=Math.clamp(my-20,-57,553);
+  if(dropZone())rim(carry==3?708:239,carry==3?128:107,carry==3?230:384,carry==3?174:384,18,ac);
+  box(a,b,w,42,22,BG);rim(a,b,w,42,22,ac);
+  if(carryIcon!=null)fit(carryIcon,a+7,b+5,32,32);
+  if(carry==1)centered(carryLabel,a+w/2,b+26,13,TEXT,true);
+  else if(carry!=2)text(carryLabel,a+45,b+26,13,TEXT,true,w-52);
+ }
  private static final int[] SECTIONS={6,3,1,2,0,5,7,4};
  private long sectionUntil,nextWheel;
  private int wheelX,wheelY,direction=1;
@@ -2299,7 +2447,9 @@ public final class Menu extends Screen {
  }
  public boolean mouseScrolled(double a,double b,double h,double v){
   pointer(a,b);
+  if(carry!=0)return true;
   if(pending!=null||lib==null||switching||painting||v==0)return true;
+  if(page==1&&studioModel&&mx>=10&&mx<201&&my>=100&&my<305){studioScroll.move(-v*48);return true;}
   if(sectionWheel(v))return true;
   if(selected>=0){choicesScroll.move(-v*72);return true;}
   if(page==0&&(reviewing||!packQuery.isBlank())){findScroll.move(-v*60);return true;}
@@ -2344,6 +2494,10 @@ public final class Menu extends Screen {
  public void render(DrawContext c,int a,int b,float delta){
   pointer(client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()));
   long now=System.nanoTime();
+  if(moving&&carry==2&&now>edgeTime&&my>=440&&my<=502){
+   int side=mx<697?-1:mx>=910?1:0;
+   if(side!=0){frameFirst=Math.clamp(frameFirst+side,0,Math.max(0,editingClip.order.length-5));edgeTime=now+170000000L;refresh=true;}
+  }
   transition(now);glide(now);
   if(page==1&&playback!=null&&playback.advance(now))refresh=true;
   if(smooth&&(drag>=0||turning||panning||slider!=0)&&(Math.round(smoothX)!=aimX||Math.round(smoothY)!=aimY))advanceDrag(false);
