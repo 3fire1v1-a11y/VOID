@@ -1,4 +1,4 @@
-# Helium Textures 2.4.0
+# Helium Textures 2.5.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
@@ -20,6 +20,18 @@ Press Esc or F8 to close Home. Scroll down from Home to visit Textures, Pixel St
 Use the same full-screen navigation on every tab. Choose Dark or White in Appearance. The home screen has a reactive dot background and shortcuts to the texture library, game modes and editor. The Home tab returns to the start screen. Menu actions are silent.
 
 In Pixel Studio, Reset texture asks for confirmation, then removes the current override and reloads the underlying pack. Saved art stays on disk. Resetting fire resets both linked layers. Editing normal fire or soul fire in the studio applies the painted sheet and animation timing to both variants. Packs with two distinct layers keep both when selected together. Open the menu once to repair older single-layer fire exports.
+
+## Helio and Discord
+
+The mod works without Discord. On Windows, open Appearance → Discord and paste the public Application ID from Helio. Enable Rich Presence to show a generic activity while the menu is open. The separate Discord greeting reads the account name from local desktop Discord and fetches the avatar from Discord’s CDN. It falls back to the Discord username when a display name is missing, then to Minecraft when disconnected. Both options start off.
+
+### Hosting Helio
+
+1. Create a new application named Helio at https://discord.com/developers/applications. Use a dedicated bot. The launcher syncs its global slash commands. No privileged intents are required.
+2. With Python 3.12 on Windows, run helio/Start-Helio.cmd. It creates a virtual environment and installs discord.py. From the Bot tab, generate a token and enter it only at the hidden local prompt. Never share it, put it in Minecraft or commit it. For hosting, set HELIO_BOT_TOKEN as a private environment variable instead.
+3. Use the invite URL printed by the launcher to add Helio to a server you manage. Keep the bot process running. Copy the public application ID into Helium.
+4. Type /install and choose your Minecraft version. Helio checks the last 100 GitHub releases once per minute on demand and links the newest stable matching Fabric JAR with its GitHub checksum. The private menu expires after three minutes.
+5. Close Minecraft. Download the JAR outside mods and open it with Java 21. Choose your profile’s mods folder and confirm. OneClient users can choose the folder under mods named after their profile. Existing Helium versions are replaced in place with a .previous backup. If Java opens an archive manager, use java -jar followed by the downloaded filename.
 
 ## Menu motion
 
@@ -106,7 +118,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find Helium-Textures-2.4.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find Helium-Textures-2.5.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

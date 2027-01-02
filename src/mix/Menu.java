@@ -84,6 +84,7 @@ public final class Menu extends Screen {
   ww=(int)(960*scale);hh=(int)(600*scale);x=(width-ww)/2;
   y=(height-hh+hh/10)/2;refresh=true;
   settings();
+  connectDiscord();
   if(lib==null&&pending==null)scan();
  }
  private final Map<String,Integer> packCounts=new HashMap<>();
@@ -95,7 +96,21 @@ public final class Menu extends Screen {
   pending=CompletableFuture.supplyAsync(()->{try{return new Library(r,cfg,extra);}catch(Exception e){throw new CompletionException(e);}});
  }
  private String updateLabel="";
+ private static boolean rpc,discordName;
+ private static String discordId="";
+ private DiscordMenu discord;
+ private String discordStatus="";
+ private void connectDiscord(){
+  if(discord!=null)discord.stop();
+  discord=rpc||discordName?new DiscordMenu(discordId,rpc,discordName):null;
+  refresh=true;
+ }
+ @Override public void removed(){
+  if(discord!=null)discord.stop();
+  discord=null;super.removed();
+ }
  public void tick(){
+  if(discord!=null&&!discordStatus.equals(discord.status)){discordStatus=discord.status;refresh=true;}
   if(!updateLabel.equals(Updates.status)){updateLabel=Updates.status;refresh=true;}
   if(pending!=null&&pending.isDone()){refresh=true;
    try{lib=pending.join();if(Flames.needsRepair(lib))apply();if(page==3)results(false);status=lib.skipped>0?lib.skipped+" unreadable packs skipped":"";preview();}
@@ -156,6 +171,9 @@ public final class Menu extends Screen {
    if(surface==0xff0e0e15)surface=0xff0e0e10;
    if(controls==0xff22232e)controls=0xff1b1b20;
    if(accent==0xffa999ff)accent=0xffededef;
+   rpc=Boolean.parseBoolean(p.getProperty("discordRPC","false"));
+   discordName=Boolean.parseBoolean(p.getProperty("discordGreeting","false"));
+   discordId=p.getProperty("discordAppId","");
    greeting=Boolean.parseBoolean(p.getProperty("greeting","true"));
    clock=Boolean.parseBoolean(p.getProperty("clock","true"));
    lastSky=p.getProperty("lastSky","");
@@ -168,6 +186,7 @@ public final class Menu extends Screen {
 
    p.setProperty("reducedMotion",""+reducedMotion);
    p.setProperty("base",""+surface);p.setProperty("buttons",""+controls);p.setProperty("text",""+letters);
+   p.setProperty("discordRPC",""+rpc);p.setProperty("discordGreeting",""+discordName);p.setProperty("discordAppId",discordId);
    p.setProperty("greeting",""+greeting);p.setProperty("clock",""+clock);p.setProperty("lastSky",lastSky);
    p.setProperty("hideTextureSidebar",""+autoHide);p.setProperty("smooth",""+smooth);p.setProperty("sky512",""+SkyExport.halfK);
    p.setProperty("brush",""+brush);p.setProperty("grid",""+grid);p.setProperty("round",""+round);p.setProperty("modes",String.join(",",modeStars));p.store(out,"Helium Textures");
@@ -646,7 +665,8 @@ public final class Menu extends Screen {
    }else if(page==2&&selected<0){
     t("Reduced motion",239,578,15,TEXT);
     toggleSwitch(388,559,reducedMotion,()->{reducedMotion=!reducedMotion;saveSettings();});
-    text(status,466,578,14,DIM,false,464);
+    text(status,466,578,13,DIM,false,303);
+    button(discordPanel?"Appearance":"Discord",781,552,144,39,discordPanel,()->discordPanel=!discordPanel);
    }else text(status,239,578,15,DIM,false,692);
   }
  }
@@ -2112,7 +2132,27 @@ public final class Menu extends Screen {
   accent=white?0xff202024:0xffededef;chroma=false;
   saveSettings();refresh=true;
  }
+ private boolean discordPanel;
  private void preferences(){
+  if(discordPanel){
+   glass(239,103,692,356,24);
+   text("Discord",263,146,21,TEXT,true,365);
+   text(discord==null?"Disconnected":discord.status,263,178,14,DIM,false,644);
+   t("Show Helium in my Discord activity",263,226,16,TEXT);
+   toggleSwitch(844,206,rpc,()->{rpc=!rpc;saveSettings();connectDiscord();});
+   box(263,253,644,1,0,LINE);
+   t("Greeting",263,298,16,TEXT);
+   button("Minecraft",579,271,148,40,!discordName,()->{discordName=false;greeting=true;welcomeStart=System.nanoTime();saveSettings();connectDiscord();});
+   button("Discord",739,271,158,40,discordName,()->{discordName=true;greeting=true;welcomeStart=System.nanoTime();saveSettings();connectDiscord();});
+   text("Discord uses your display name and avatar. Minecraft is the fallback.",263,343,14,DIM,false,630);
+   text(discordId.isEmpty()?"Copy Helio’s public Application ID first.":"Application ID   "+discordId,263,406,14,TEXT,false,415);
+   button("Paste app ID",696,380,201,40,false,()->{
+    String value=client.keyboard.getClipboard().strip();
+    if(!value.matches("[0-9]{17,20}")){status="Expected a numeric application ID.";return;}
+    discordId=value;status="Application ID saved.";saveSettings();connectDiscord();
+   });
+   return;
+  }
   box(239,101,692,174,18,CARD);rim(239,101,692,174,18,LINE);
   text("Menu colors",258,133,20,TEXT,true,222);
   for(int j=0;j<4;j++){
@@ -2873,7 +2913,7 @@ public final class Menu extends Screen {
    drawCarry(c);
    if(paletteAlpha<1&&pending==null)indicator(c,now);
    drawToast(c,now);
-   if(paletteAlpha<1&&page==6&&pending==null&&alpha>0)welcome.draw(c,x,y,ww,hh,reducedMotion?5000000000L:now-welcomeStart,greeting,clock,TEXT,DIM,light);
+   if(paletteAlpha<1&&page==6&&pending==null&&alpha>0)welcome.draw(c,x,y,ww,hh,reducedMotion?5000000000L:now-welcomeStart,greeting,clock,TEXT,DIM,light,discordName&&discord!=null?discord.profile:null);
    drawCommands(c);matrix.popMatrix();
 
   }
