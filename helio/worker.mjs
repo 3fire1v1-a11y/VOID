@@ -83,9 +83,26 @@ function card(items,appId,selected){
   return {embeds:[embed],components:[...row(select),...row(...links)]};
 }
 
+function publicPanel(items,appId){
+  const panel=card(items,appId);
+  const embed=panel.embeds[0];
+  embed.title="Download Helium Textures";
+  embed.url=releases+"/latest";
+  embed.fields=embed.fields.slice(3);
+  embed.description="Choose your Minecraft version for a private download, or use **Download JAR** to see the latest builds.";
+  const select=panel.components[0].components[0];
+  select.custom_id="helio:public";
+  select.options=items.map(i=>({label:"Minecraft "+i.game,value:i.game}));
+  panel.components[1].components=[
+    {type:2,style:3,label:"Download JAR",custom_id:"helio:download"},
+    link("GitHub Release",embed.url),link("Install guide","https://github.com/"+repo+"#readme")
+  ];
+  return panel;
+}
+
 export default {
   async fetch(req, env, ctx) {
-    if (req.method==="GET") return new Response("Helio is running. Download card v2. Use /install in Discord.");
+    if (req.method==="GET") return new Response("Helio is running. Persistent download panel v3.");
     if (req.method!=="POST") return new Response(null,{status:405});
     const sig=req.headers.get("X-Signature-Ed25519");
     const ts=req.headers.get("X-Signature-Timestamp");
@@ -98,8 +115,20 @@ export default {
     const event=JSON.parse(body);
     if (event.application_id!==env.DISCORD_APP_ID) return reject();
     if (event.type===1) return Response.json({type:1});
+    const admin=event.guild_id && event.channel_id && (BigInt(event.member?.permissions || 0)&40n)!==0n;
     if (event.type===2 && event.data?.name==="install") {
-      return Response.json({type:4,data:{flags:64,...card(await catalog(),env.DISCORD_APP_ID)}});
+      const privateCard=card(await catalog(),env.DISCORD_APP_ID);
+      if(admin)privateCard.components.push(...row({type:2,style:1,label:"Post download panel here",custom_id:"helio:post:"+event.channel_id}));
+      return Response.json({type:4,data:{flags:64,...privateCard}});
+    }
+    if(event.type===3 && event.data?.custom_id==="helio:post:"+event.channel_id){
+      if(!admin)return message("Only server managers can publish the download panel.");
+      return Response.json({type:4,data:{allowed_mentions:{parse:[]},...publicPanel(await catalog(),env.DISCORD_APP_ID)}});
+    }
+    if(event.type===3 && ["helio:public","helio:download"].includes(event.data?.custom_id)){
+      const items=await catalog();
+      const game=items.find(i=>i.game===event.data.values?.[0])?.game;
+      return Response.json({type:4,data:{flags:64,...card(items,env.DISCORD_APP_ID,game)}});
     }
     if(event.type===3 && event.data?.custom_id==="helio:version"){
       const game=event.data.values?.[0];

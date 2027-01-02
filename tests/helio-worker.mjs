@@ -33,3 +33,22 @@ Date.now=()=>now()+120000;
 globalThis.fetch=async()=>{throw Error("offline")};
 assert.equal((await (await request(command)).json()).type,4);
 console.log("Passed signature, PING, immediate card, selection, offline response");
+assert.equal(result.data.components.length,2);
+const admin={guild_id:"42",channel_id:"12",member:{permissions:"8"}};
+const setup=await (await request({...command,...admin})).json();
+assert.equal(setup.data.flags,64);
+const publish={type:3,...admin,data:{custom_id:setup.data.components[2].components[0].custom_id}};
+for(const denied of [{member:{permissions:"0"}},{channel_id:"13"}]){
+  assert.equal((await (await request({...publish,...denied})).json()).data.flags,64);
+}
+const panel=await (await request(publish)).json();
+assert.equal(panel.type,4);
+assert.equal(panel.data.flags,undefined);
+for(const row of panel.data.components){
+  const button=row.components[0];
+  const response=await (await request({type:3,data:{custom_id:button.custom_id,values:button.options?.map(o=>o.value)}})).json();
+  assert.equal(response.type,4);
+  assert.equal(response.data.flags,64);
+  assert.equal(response.data.components[1].components[0].url,url);
+}
+console.log("Passed permissions, channel binding, public panel and private downloads");
