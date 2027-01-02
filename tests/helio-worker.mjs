@@ -18,9 +18,18 @@ globalThis.fetch=async (target,init)=>{
   if(init.method==="PATCH"){reply=JSON.parse(init.body);return Response.json({});}
   return Response.json([{tag_name:"v2.5.0",assets:[{name:url.split("/").pop(),digest:"sha256:"+"a".repeat(64),browser_download_url:url}]}]);
 };
-assert.deepEqual(await (await request({type:2,data:{name:"install"}})).json(),{type:5,data:{flags:64}});
-await task;
-const menu=reply.components[0].components[0];
-const chosen=await request({type:3,data:{custom_id:menu.custom_id,values:[menu.options[0].value]},message:reply});
-assert.equal((await chosen.json()).data.components[0].components[0].url,url);
-console.log("Passed signature, PING, private defer, version picker and download");
+const command={type:2,data:{name:"install"}};
+const result=await (await request(command)).json();
+assert.equal(result.type,4);
+assert.equal(result.data.flags,64);
+assert.equal(task,undefined);
+assert.equal(result.data.components[1].components[0].url,url);
+assert.ok(result.data.embeds[0].image.url.endsWith("banner.gif"));
+const menu=result.data.components[0].components[0];
+const chosen=await request({type:3,data:{custom_id:menu.custom_id,values:[menu.options[0].value]}});
+assert.equal((await chosen.json()).data.components[1].components[0].url,url);
+const now=Date.now;
+Date.now=()=>now()+120000;
+globalThis.fetch=async()=>{throw Error("offline")};
+assert.equal((await (await request(command)).json()).type,4);
+console.log("Passed signature, PING, immediate card, selection, offline response");
