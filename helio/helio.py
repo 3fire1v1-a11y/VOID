@@ -81,22 +81,42 @@ class Versions(discord.ui.Select):
 
 class Helio(discord.Client):
     async def setup_hook(self):
+        if self.application.interactions_endpoint_url:
+            print("Helio cannot receive commands. In Discord Developer Portal > General Information, "
+                  "an Interactions Endpoint URL is routing commands elsewhere. "
+                  "If this app is dedicated to Helio, clear that URL, save and restart.")
+            await self.close()
+            return
         await tree.sync()
         print(f"Public application ID for Helium: {self.application_id}")
         print(discord.utils.oauth_url(self.application_id, permissions=discord.Permissions.none(),
                                      scopes=("bot", "applications.commands")))
 
 
-client = Helio(intents=discord.Intents.none())
+    async def on_ready(self):
+        print(f"READY - {self.user} is listening for /install. Keep this window open.", flush=True)
+
+    async def on_disconnect(self):
+        if not self.is_closed():
+            print("Connection lost. Waiting for Discord to reconnect.", flush=True)
+
+    async def on_resumed(self):
+        print("READY - reconnected to Discord.", flush=True)
+
+
+client = Helio(intents=discord.Intents(guilds=True))
 tree = app_commands.CommandTree(client)
 
 
 @tree.command(name="install", description="Choose a Minecraft version and download Helium Textures")
 async def install(interaction: discord.Interaction):
-    await interaction.response.defer(ephemeral=True)
+    print("Received /install", flush=True)
+    await interaction.response.send_message(
+        "Checking GitHub for compatible builds…", ephemeral=True)
+    print("Discord acknowledged /install", flush=True)
     try:
-        builds = await catalog()
-    except (OSError, ValueError, KeyError):
+        builds = await asyncio.wait_for(catalog(), timeout=15)
+    except (OSError, ValueError, KeyError, TimeoutError):
         await interaction.edit_original_response(content="GitHub is unavailable. Try /install again later.")
         return
     if not builds:
@@ -106,6 +126,20 @@ async def install(interaction: discord.Interaction):
     view.add_item(Versions(builds))
     await interaction.edit_original_response(
         content="**Helio**  ·  Select your Fabric version within three minutes.", view=view)
+
+
+@tree.error
+async def command_error(interaction, error):
+    cause = getattr(error, "original", error)
+    print(f"Command failed: {type(cause).__name__} (Discord code {getattr(cause, 'code', 'n/a')})", flush=True)
+    message = "Helio couldn't finish this request. Try /install again."
+    try:
+        if interaction.response.is_done():
+            await interaction.edit_original_response(content=message, view=None)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+    except discord.HTTPException:
+        print("Discord did not accept the reply. Check connectivity and restart Helio.", flush=True)
 
 
 def prompt_token():
