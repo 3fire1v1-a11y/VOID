@@ -35,7 +35,7 @@ def releases(rows):
                 continue
             rank = tuple(map(int, version.split(".")))
             if game not in builds or rank > builds[game][0]:
-                builds[game] = (rank, url, digest[7:])
+                builds[game] = (rank, url, asset.get("download_count"), row.get("published_at"))
     return builds
 
 
@@ -64,19 +64,37 @@ class Versions(discord.ui.Select):
 
     async def callback(self, interaction):
         game = self.values[0]
-        rank, url, digest = self.builds[game]
-        version = ".".join(map(str, rank))
-        view = discord.ui.View()
-        view.add_item(discord.ui.Button(label="Download for Fabric", url=url))
-        view.add_item(discord.ui.Button(label="Release notes",
-                      url=f"https://github.com/{REPO}/releases/tag/v{version}"))
-        instructions = ("Open the downloaded JAR with Java 21 and select your profile’s mods folder."
-                        if rank >= (2, 5, 0) else "Place the JAR in your profile’s mods folder.")
-        await interaction.response.edit_message(
-            content=f"**Helium Textures {version} · Minecraft {game}**\n"
-                    f"Close Minecraft first. {instructions} Then start Fabric.\n"
-                    f"Appearance → Discord → Paste app ID   `{interaction.application_id}`\n"
-                    f"SHA-256 `{digest}`", view=view)
+        await interaction.response.edit_message(**card(self.builds, interaction.application_id, game))
+
+
+def card(builds, app_id, game=None):
+    selected = game or max(builds, key=lambda g: builds[g][0])
+    rank, url, count, date = builds[selected]
+    version = ".".join(map(str, rank))
+    page = f"https://github.com/{REPO}/releases/tag/v{version}"
+    embed = discord.Embed(title=f"Download Helium Textures {version}", url=page, color=0xbec5db,
+                          description="Choose your Minecraft version for a private Fabric download.")
+    embed.set_author(name="Ⅱ   Helium Texture’s")
+    embed.add_field(name="◆  Version", value=version + ("\n" + date[:10] if date else ""))
+    embed.add_field(name="⛏  Minecraft", value=selected + " · Fabric")
+    embed.add_field(name="↓  JAR downloads", value=str(count) if count is not None else "Unavailable")
+    embed.add_field(name="⚙  Requirements", value="Fabric Loader 0.18.0+\nJava 21+")
+    embed.add_field(name="✓  Supported", value=" · ".join(list(builds)[:25]))
+    embed.add_field(name="Install in 3 steps", inline=False,
+                    value="**1.** Choose your version and download the JAR.\n"
+                          "**2.** Close Minecraft. Open the JAR with Java 21 and select your mods folder.\n"
+                          "**3.** Launch Fabric and press **F8**.")
+    embed.add_field(name="Official downloads", inline=False,
+                    value="Use the project’s GitHub releases. Helio never sends JARs by DM.")
+    embed.set_image(url=f"https://raw.githubusercontent.com/{REPO}/main/helio/banner.gif")
+    embed.set_footer(text=f"Helio · Application ID {app_id}")
+    view = discord.ui.View(timeout=180)
+    view.add_item(Versions(builds))
+    if game or len(builds) == 1:
+        view.add_item(discord.ui.Button(label="Download JAR", url=url, row=1))
+    view.add_item(discord.ui.Button(label="GitHub Release", url=page, row=1))
+    view.add_item(discord.ui.Button(label="Install guide", url=f"https://github.com/{REPO}#readme", row=1))
+    return {"embed": embed, "view": view}
 
 
 class Helio(discord.Client):
@@ -110,22 +128,14 @@ tree = app_commands.CommandTree(client)
 
 @tree.command(name="install", description="Choose a Minecraft version and download Helium Textures")
 async def install(interaction: discord.Interaction):
-    print("Received /install", flush=True)
-    await interaction.response.send_message(
-        "Checking GitHub for compatible builds…", ephemeral=True)
-    print("Discord acknowledged /install", flush=True)
     try:
-        builds = await asyncio.wait_for(catalog(), timeout=15)
+        builds = await asyncio.wait_for(catalog(), timeout=1.2)
     except (OSError, ValueError, KeyError, TimeoutError):
-        await interaction.edit_original_response(content="GitHub is unavailable. Try /install again later.")
-        return
+        builds = cache
     if not builds:
-        await interaction.edit_original_response(content="No compatible stable Fabric builds found.")
-        return
-    view = discord.ui.View(timeout=180)
-    view.add_item(Versions(builds))
-    await interaction.edit_original_response(
-        content="**Helio**  ·  Select your Fabric version within three minutes.", view=view)
+        url = f"https://github.com/{REPO}/releases/download/v2.5.0/Helium-Textures-2.5.0-fabric-1.21.11.jar"
+        builds = {"1.21.11": ((2, 5, 0), url, None, None)}
+    await interaction.response.send_message(ephemeral=True, **card(builds, interaction.application_id))
 
 
 @tree.error
