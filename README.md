@@ -25,7 +25,13 @@ In Pixel Studio, Reset texture asks for confirmation, then removes the current o
 
 The mod works without Discord. On Windows, open Appearance → Discord and paste the public Application ID from Helio. Enable Rich Presence to show a generic activity while the menu is open. The separate Discord greeting reads the account name from local desktop Discord and fetches the avatar from Discord’s CDN. It falls back to the Discord username when a display name is missing, then to Minecraft when disconnected. Both options start off.
 
-### Hosting Helio
+### Hosting Helio on Cloudflare Workers
+
+For the existing /install command, deploy the repository with Wrangler on the Workers Free plan. The configuration contains only the Discord application ID and its public verification key. Forks must replace both values with their own. Run node tests/helio-worker.mjs on Node 24 to test locally.
+
+In Discord Developer Portal → General Information, set Interactions Endpoint URL to the deployed HTTPS Worker URL. Save and test /install. After saving, the desktop launcher is unnecessary. Discord delivers interactions over HTTP and the bot can appear offline. To return to the desktop bot, clear that URL and restart the launcher. New Discord applications must register /install once using the desktop bot before switching.
+
+### Hosting Helio locally
 
 1. Create a new application named Helio at https://discord.com/developers/applications. Use a dedicated bot. The launcher syncs its global slash commands. No privileged intents are required.
 2. With Python 3.12 on Windows, run helio/Start-Helio.cmd. It creates a virtual environment and installs discord.py. From the Bot tab, generate a token and enter it only at the hidden local prompt. Never share it, put it in Minecraft or commit it. For hosting, set HELIO_BOT_TOKEN as a private environment variable instead.

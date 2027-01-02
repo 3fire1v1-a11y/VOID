@@ -1,0 +1,11 @@
+{
+  "name": "helio-downloads",
+  "main": "helio/worker.mjs",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "observability": {"enabled": false},
+  "vars": {
+    "DISCORD_APP_ID": "1588838173629354066",
+    "DISCORD_PUBLIC_KEY": "4aca085b237fe64a280a744a55e99f79ee18d1c4bed5315001e59bbd519576d1"
+  }
+}

@@ -1,0 +1,26 @@
+import assert from "node:assert/strict";
+import worker from "../helio/worker.mjs";
+const keys = await crypto.subtle.generateKey("Ed25519",true,["sign","verify"]);
+const env={DISCORD_PUBLIC_KEY:Buffer.from(await crypto.subtle.exportKey("raw",keys.publicKey)).toString("hex"),DISCORD_APP_ID:"123"};
+let task,reply;
+const ctx={waitUntil(job){task=job;}};
+async function request(data,invalid=false){
+  const ts=String(Math.floor(Date.now()/1000));
+  const body=JSON.stringify({...data,application_id:"123",token:"test"});
+  const sig=await crypto.subtle.sign("Ed25519",keys.privateKey,Buffer.from(ts+body));
+  return worker.fetch(new Request("https://example.test",{method:"POST",body:invalid?body+" ":body,
+    headers:{"X-Signature-Ed25519":Buffer.from(sig).toString("hex"),"X-Signature-Timestamp":ts}}),env,ctx);
+}
+assert.equal((await request({type:1},true)).status,401);
+assert.equal((await (await request({type:1})).json()).type,1);
+const url="https://github.com/3fire1v1-a11y/Helium-Textures/releases/download/v2.5.0/Helium-Textures-2.5.0-fabric-1.21.11.jar";
+globalThis.fetch=async (target,init)=>{
+  if(init.method==="PATCH"){reply=JSON.parse(init.body);return Response.json({});}
+  return Response.json([{tag_name:"v2.5.0",assets:[{name:url.split("/").pop(),digest:"sha256:"+"a".repeat(64),browser_download_url:url}]}]);
+};
+assert.deepEqual(await (await request({type:2,data:{name:"install"}})).json(),{type:5,data:{flags:64}});
+await task;
+const menu=reply.components[0].components[0];
+const chosen=await request({type:3,data:{custom_id:menu.custom_id,values:[menu.options[0].value]},message:reply});
+assert.equal((await chosen.json()).data.components[0].components[0].url,url);
+console.log("Passed signature, PING, private defer, version picker and download");
