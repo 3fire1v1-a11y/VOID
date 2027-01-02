@@ -108,13 +108,71 @@ async def install(interaction: discord.Interaction):
         content="**Helio**  ·  Select your Fabric version within three minutes.", view=view)
 
 
-if __name__ == "__main__":
-    token = os.environ.get("HELIO_BOT_TOKEN")
-    if not token:
-        print("Create Helio in Discord's Developer Portal. Copy the bot token only into this hidden prompt.")
-        if input("Open Developer Portal? [Y/n] ").lower() != "n":
-            webbrowser.open("https://discord.com/developers/applications")
-        token = getpass.getpass("Helio bot token (hidden): ").strip()
-    if token:
-        client.run(token)
+def prompt_token():
+    import tkinter as tk
+    from tkinter import ttk
 
+    root = tk.Tk()
+    root.title("Helio  |  Connect to Discord")
+    root.resizable(False, False)
+    panel = ttk.Frame(root, padding=22)
+    panel.grid()
+    ttk.Label(panel, text="Discord bot token", font=("Segoe UI", 13, "bold")).grid(
+        row=0, column=0, sticky="w")
+    ttk.Button(panel, text="Developer Portal", command=lambda: webbrowser.open(
+        "https://discord.com/developers/applications")).grid(row=0, column=1)
+    value = tk.StringVar()
+    message = tk.StringVar(value="Use Ctrl+V or Paste. The token stays hidden.")
+    entry = ttk.Entry(panel, textvariable=value, show="*", width=44, exportselection=False)
+    entry.grid(row=1, column=0, padx=(0, 10), pady=16)
+    result = ""
+
+    def changed(*_):
+        message.set("Token entered. Press Enter to start." if value.get().strip()
+                    else "Paste the token from the Bot tab.")
+
+    def paste(event=None):
+        try:
+            value.set(root.clipboard_get().strip())
+        except tk.TclError:
+            message.set("No text available. Copy the bot token again.")
+        entry.focus_set()
+        return "break"
+
+    def start(event=None):
+        nonlocal result
+        candidate = value.get().strip().removeprefix("Bot ").strip()
+        if not candidate or candidate.isdigit() or any(c.isspace() for c in candidate):
+            message.set("Use the bot token, not the public application ID.")
+            return
+        result = candidate
+        value.set("")
+        root.destroy()
+
+    value.trace_add("write", changed)
+    ttk.Button(panel, text="Paste", command=paste).grid(row=1, column=1, sticky="ew")
+    ttk.Label(panel, textvariable=message).grid(row=2, column=0, sticky="w")
+    ttk.Button(panel, text="Start Helio", command=start).grid(row=2, column=1, sticky="ew")
+    entry.bind("<Control-v>", paste)
+    entry.bind("<Control-V>", paste)
+    root.bind("<Return>", start)
+    root.bind("<Escape>", lambda event: root.destroy())
+    root.after(100, entry.focus_force)
+    root.mainloop()
+    return result
+
+
+if __name__ == "__main__":
+    token = os.environ.get("HELIO_BOT_TOKEN", "").strip()
+    if not token:
+        try:
+            token = prompt_token()
+        except ImportError:
+            print("Paste with Ctrl+V and press Enter. No characters will appear.")
+            token = getpass.getpass("Helio bot token: ").strip()
+    if token:
+        print("Token received. Connecting to Discord...")
+        try:
+            client.run(token)
+        except discord.LoginFailure:
+            print("Discord rejected the token. Copy a fresh token from the Bot tab and restart Helio.")
