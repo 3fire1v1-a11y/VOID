@@ -17,7 +17,7 @@ final class Welcome {
  private final BufferedImage image=new BufferedImage(1080,252,2);
  private Panel.Smooth texture;
  private String previous="";
- void draw(DrawContext c,int x,int y,int w,int h,long elapsed,boolean greet,boolean clock,int text,int dim){
+ void draw(DrawContext c,int x,int y,int w,int h,long elapsed,boolean greet,boolean clock,int text,int dim,int alpha){
   if(!greet&&!clock)return;
   var client=MinecraftClient.getInstance();
   var time=LocalDateTime.now();
@@ -39,6 +39,6 @@ final class Welcome {
    g.setFont(Type.face(Font.PLAIN,55));g.setColor(new Color(dim,true));Type.draw(g,date,0,greet?204:145);
    g.dispose();Panel.copy(image,texture);previous=key;
   }
-  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+w*24/960,y+h*12/600,0f,0f,w*270/960,h*63/600,1080,252,1080,252,0xffffffff);
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+w*24/960,y+h*12/600,0f,0f,w*270/960,h*63/600,1080,252,1080,252,alpha<<24|0xffffff);
  }
 }

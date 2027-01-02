@@ -17,7 +17,7 @@ final class SkyView {
  private static final java.util.concurrent.ExecutorService LOAD=java.util.concurrent.Executors.newFixedThreadPool(2,
   Thread.ofPlatform().daemon().name("Helium sky preview ",0).factory());
  private record Key(Library.Source pack,String path){}
- private record Card(int x,int y,CompletableFuture<int[]> job){}
+ private record Card(int x,int y,CompletableFuture<int[]> job,float scale,float opacity){}
  private final java.util.LinkedHashMap<Key,CompletableFuture<int[]>> cache=new java.util.LinkedHashMap<>(16,.75f,true);
  private final java.util.ArrayList<Card> visible=new java.util.ArrayList<>();
  private final BufferedImage screen=new BufferedImage(W*3,H*3,2);
@@ -25,15 +25,18 @@ final class SkyView {
  private long last;
  private int baked;
  void begin(){visible.clear();}
- String add(Library.Source source,int x,int y){
+ String add(Library.Source source,int x,int y,float scale,float dy,float opacity,UiMotion motion){
   var world=MinecraftClient.getInstance().world;
   int phase=world!=null&&Math.floorMod(world.getTimeOfDay(),24000L)>=13000?1:0;
   String path=source.sky[phase]!=null?source.sky[phase]:source.sky[1-phase];
   if(path==null)return "Preview unavailable";
   var job=cache.computeIfAbsent(new Key(source,path),key->CompletableFuture.supplyAsync(()->project(key.pack(),key.path()),LOAD));
   while(cache.size()>15)cache.pollFirstEntry().getValue().cancel(false);
-  visible.add(new Card(x-105,y,job));
-  return job.isDone()&&job.getNow(null)==null?"Preview unavailable":"Loading sky…";
+  if(!job.isDone()){motion.redraw=true;return "Loading sky…";}
+  if(job.getNow(null)==null)return "Preview unavailable";
+  float fade=motion.fade("skyIcon"+source.path+path,true,UiMotion.QUICK);
+  visible.add(new Card(Math.round(x-105+102*(1-scale)),Math.round(y+dy+98*(1-scale)),job,scale,opacity*fade));
+  return null;
  }
  private static int[] project(Library.Source pack,String key){
   try(var stream=new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(pack.read(key)))){
@@ -94,7 +97,7 @@ final class SkyView {
    Card card=visible.get(n);
    if(card.job.getNow(null)!=null)
     c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+card.x*w/960,y+card.y*h/600,n%3*W+1f,n/3*H+1f,
-     204*w/960,146*h/600,W-2,H-2,W*3,H*3,alpha<<24|0xffffff);
+     Math.round(204*card.scale*w/960),Math.round(146*card.scale*h/600),W-2,H-2,W*3,H*3,Math.round(alpha*card.opacity)<<24|0xffffff);
   }
   c.disableScissor();
  }

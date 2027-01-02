@@ -15,7 +15,10 @@ final class Turntable {
  private static final BufferedImage atlas=new BufferedImage(W,H,BufferedImage.TYPE_INT_ARGB);
  private static Panel.Smooth texture;
  private final float[] depth=new float[224*171];
- private record Tile(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides,int x,int y,int w,int h,int top,int bottom,int u,int v,int sw,int sh){}
+ private record Tile(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides,int x,int y,int w,int h,int top,int bottom,int u,int v,int sw,int sh,float opacity){}
+ private float opacity=1;
+ private int offset;
+ void overlay(float alpha,int dx){opacity=alpha;offset=dx;}
  private final ArrayList<Tile> tiles=new ArrayList<>();
  private Tile detail;
  private long last;
@@ -23,10 +26,10 @@ final class Turntable {
  void clear(){tiles.clear();detail=null;}
  void add(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides,int x,int y,int size,int top,int bottom){
   int i=tiles.size();
-  if(image!=null&&i<16)tiles.add(new Tile(mesh,key,image,sides,x,y,size,size,top,bottom,i%4*CELL+1,i/4*CELL+1,CELL-2,CELL-2));
+  if(image!=null&&i<16)tiles.add(new Tile(mesh,key,image,sides,x+offset,y,size,size,top,bottom,i%4*CELL+1,i/4*CELL+1,CELL-2,CELL-2,opacity));
  }
  void large(PreviewMesh.Bound mesh,String key,BufferedImage image,BufferedImage[] sides){
-  detail=new Tile(mesh,key,image,sides,711,129,224,171,129,300,1,4*CELL+1,224,171);
+  detail=new Tile(mesh,key,image,sides,711+offset,129,224,171,129,300,1,4*CELL+1,224,171,opacity);
  }
  void draw(DrawContext c,int x,int y,int w,int h,long now,int opacity){
   if(detail!=null)tiles.add(detail);
@@ -59,7 +62,7 @@ final class Turntable {
     top=t.top;bottom=t.bottom;c.enableScissor(x,y+h*top/600,x+w,y+h*bottom/600);
    }
    c.drawTexture(RenderPipelines.GUI_TEXTURED,ID,x+w*t.x/960,y+h*t.y/600,(float)t.u,(float)t.v,
-    Math.max(1,w*t.w/960),Math.max(1,h*t.h/600),t.sw,t.sh,W,H,opacity<<24|0xffffff);
+    Math.max(1,w*t.w/960),Math.max(1,h*t.h/600),t.sw,t.sh,W,H,Math.round(opacity*t.opacity)<<24|0xffffff);
   }
   c.disableScissor();
   if(detail!=null)tiles.removeLast();

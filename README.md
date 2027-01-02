@@ -1,4 +1,4 @@
-# Helium Textures 2.3.0
+# Helium Textures 2.4.0
 
 A client-only texture mixer for Minecraft Java 1.21.11 and Fabric. Press F8.
 Keep one Helium Textures JAR in the mods directory. Skyboxify is optional.
@@ -20,6 +20,12 @@ Press Esc or F8 to close Home. Scroll down from Home to visit Textures, Pixel St
 Use the same full-screen navigation on every tab. Choose Dark or White in Appearance. The home screen has a reactive dot background and shortcuts to the texture library, game modes and editor. The Home tab returns to the start screen. Menu actions are silent.
 
 In Pixel Studio, Reset texture asks for confirmation, then removes the current override and reloads the underlying pack. Saved art stays on disk. Resetting fire resets both linked layers. Editing normal fire or soul fire in the studio applies the painted sheet and animation timing to both variants. Packs with two distinct layers keep both when selected together. Open the menu once to repair older single-layer fire exports.
+
+## Menu motion
+
+Appearance → Reduced motion turns off slides, scaling and loading shimmer. It also makes scrolling immediate. The client stores `reducedMotion` in `config/weaponmixer/void.properties` and defaults to false. Fades and color feedback remain available.
+
+The menu shows up to three notifications. Undo restores a queued texture selection, favorite, tab order or sky selection while that change is still current. Undoing a sky change uses the usual pack application process.
 
 ## Manual updates
 
@@ -100,7 +106,7 @@ The generated meta/creative-items.txt is included. To refresh it, run python ind
 1. Install a JDK 21 with java and javac on PATH and Python 3.10 or later.
 2. Launch Minecraft Java 1.21.11 with Fabric Loader 0.18.4 once using the standard Minecraft launcher. The build reads the version metadata, libraries and Fabric intermediary game JAR. Set MC_DIR if your .minecraft folder is elsewhere.
 3. From this extracted directory run python build.py. The script looks for Tiny Remapper 0.15.0, Mapping IO 0.8.0 and ASM 9.10.1 in the Gradle cache. It downloads missing build tools from Fabric Maven and Maven Central into build/tools. It does not install or launch the mod.
-4. Find Helium-Textures-2.3.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
+4. Find Helium-Textures-2.4.0-fabric-1.21.11.jar in build. Source files are under src/mix. Resources and Fabric metadata are in meta.
 
 ## License and credits
 

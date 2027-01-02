@@ -17,6 +17,55 @@ import java.util.concurrent.*;
 import java.nio.file.*;
 
 public final class Menu extends Screen {
+ private final UiMotion motion=new UiMotion();
+ private static boolean reducedMotion;
+ private boolean closing;
+ private float paletteAlpha,drawerAlpha;
+ private int[] themeStart;
+ private float hover(String key,boolean active){return motion.fade("hover"+viewKey()+":"+key,active&&!palette,UiMotion.QUICK);}
+ private int field(int id){return tint(LINE,ac,motion.fade("field"+viewKey()+":"+id,focus==id,UiMotion.CHANGE));}
+ private void marker(String key,int x,int y){
+  int cx=Math.round(motion.position("filter"+key,x,UiMotion.CHANGE));
+  box(cx-12,y,24,2,2,tint(TEXT,ac,.45f));
+ }
+ private void placeholder(int a,int b,int w,int h){
+  box(a,b,w,h,16,tint(BG,TEXT,.07f));
+  if(motion.reduced)return;
+  motion.redraw=true;
+  int p=(int)((motion.time%1.35)/1.35*(w+150))-75;
+  var old=g.getClip();g.clip(new java.awt.geom.RoundRectangle2D.Double(a,b,w,h,16,16));
+  for(int j=-1;j<=1;j+=2){
+   g.setPaint(new GradientPaint(a+p,b,new Color((TEXT&0xffffff)|0x18000000,true),a+p+75*j,b,new Color(TEXT&0xffffff,true)));
+   g.fillRect(a+p+(j<0?-75:0),b,75,h);
+  }
+  g.setClip(old);
+ }
+ // Visual transforms never enter the layout or hit list. Scroll is already damped.
+ private record Row(Graphics2D parent,float hover,float scale,float dy,float opacity){}
+ private Row row(String key,int a,int b,int w,int h,int scroll){
+  boolean over=mx>=a&&mx<a+w&&my>=b&&my<b+h&&my>=clipTop&&my<clipBottom;
+  boolean down=pressing()&&pressed!=null&&pressed.x>=a&&pressed.x<a+w&&pressed.y>=b&&pressed.y<b+h;
+  float press=motion.fade("press"+key,down,UiMotion.QUICK);
+  float scale=motion.reduced?1:1-.03f*press;
+  float dy=motion.position("row"+key,b+scroll,UiMotion.CHANGE)-(b+scroll);
+  float opacity=motion.fade("appear"+key,true,UiMotion.QUICK);
+  var parent=g;g=(Graphics2D)g.create();
+  g.setComposite(AlphaComposite.SrcOver.derive(opacity*((AlphaComposite)parent.getComposite()).getAlpha()));
+  g.translate(a+w*.5,b+h*.5+dy);g.scale(scale,scale);g.translate(-a-w*.5,-b-h*.5);
+  return new Row(parent,hover(key,over),scale,dy,opacity);
+ }
+ private void endRow(Row row){g.dispose();g=row.parent;}
+ private void favorite(Library.Source pack){
+  try{
+   lib.star(pack);boolean now=lib.favorite(pack);
+   status=now?"Added to favorites.":"Removed from favorites.";
+   Notice n=notifyUser(status);
+   var library=lib;
+   n.valid=()->lib==library&&lib.favorite(pack)==now;
+   n.undo=()->{try{lib.star(pack);status="";}catch(Exception e){error(e);}};
+  }catch(Exception e){error(e);}
+ }
+
  private final Screen parent;
  private Library lib;
  private CompletableFuture<Library> pending;
@@ -95,6 +144,7 @@ public final class Menu extends Screen {
   if(!Files.isRegularFile(prefs()))return;
   try(var in=Files.newInputStream(prefs())){
    Properties p=new Properties();p.load(in);restoreOrder(p.getProperty("tabs",""));modeStars.addAll(Arrays.asList(p.getProperty("modes","").split(",")));modeStars.remove("");hot=Integer.parseInt(p.getProperty("key","297"));accent=Integer.parseInt(p.getProperty("accent",""+accent));
+   reducedMotion=Boolean.parseBoolean(p.getProperty("reducedMotion","false"));
    autoHide=Boolean.parseBoolean(p.getProperty("hideTextureSidebar","false"));
    smooth=Boolean.parseBoolean(p.getProperty("smooth","true"));
    SkyExport.halfK=Boolean.parseBoolean(p.getProperty("sky512","false"));
@@ -116,6 +166,7 @@ public final class Menu extends Screen {
   try{Files.createDirectories(prefs().getParent());try(var out=Files.newOutputStream(prefs())){
    Properties p=new Properties();p.setProperty("tabs",Arrays.toString(SECTIONS));p.setProperty("key",""+hot);p.setProperty("accent",""+accent);p.setProperty("speed",""+speed);p.setProperty("chroma",""+chroma);
 
+   p.setProperty("reducedMotion",""+reducedMotion);
    p.setProperty("base",""+surface);p.setProperty("buttons",""+controls);p.setProperty("text",""+letters);
    p.setProperty("greeting",""+greeting);p.setProperty("clock",""+clock);p.setProperty("lastSky",lastSky);
    p.setProperty("hideTextureSidebar",""+autoHide);p.setProperty("smooth",""+smooth);p.setProperty("sky512",""+SkyExport.halfK);
@@ -144,13 +195,13 @@ public final class Menu extends Screen {
  private BufferedImage screen;
  private Graphics2D g;
  public void close(){
+  if(closing){closing=false;return;}
   refresh=true;
   if(focus!=0||binding){focus=0;binding=false;return;}
   if(selected>=0){selected=-1;status="";if(fromWeapons){fromWeapons=false;browse();}return;}
   if(page!=0&&page!=6){nav(6);return;}
   if(page==0){nav(6);return;}
-  if(dirty)parkDrawing();
-  client.setScreen(parent);
+  closing=true;
  }
  private void nav(int target){
   if(target!=page||target==0)clearFind();
@@ -222,7 +273,7 @@ public final class Menu extends Screen {
   if(icon<0||selected<0&&(page==1&&canvas!=null||page==0||page>=3)){studioButton(s,a,b,w,h,primary,fn);return;}
   boolean hovered=hit(a,b,w,h,fn);
   int bg=primary?ac:BTN;
-  if(hovered)bg=tint(bg,contrast(bg),primary?.07f:.10f);
+  bg=tint(bg,contrast(bg),hover("action"+a+":"+b,hovered)*(primary?.07f:.10f));
   int fg=primary?contrast(bg):contrast(bg)==contrast(TEXT)?contrast(bg):TEXT;
   if(primary)box(a,b+3,w,h,16,(ac&0xffffff)|0x2d000000);
   gradient(a,b,w,h,15,tint(bg,0xffffffff,primary?.09f:.026f),bg);
@@ -244,12 +295,15 @@ public final class Menu extends Screen {
  private static int contrast(int c){return ((c>>16&255)*299+(c>>8&255)*587+(c&255)*114)>140000?0xff09090c:0xfff0efed;}
  private void toggleSwitch(int a,int b,boolean on,Runnable action){
   boolean hov=hit(a-5,b-7,62,42,action);
-  int hue=on?ac:tint(BG,TEXT,hov?.32f:.18f);
+  float knob=motion.to("toggle"+viewKey()+":"+a+":"+b,on?1:0,on?1:0,UiMotion.QUICK,!on);
+  float glow=hover("toggle"+a+":"+b,hov);
+  int hue=tint(tint(BG,TEXT,.18f+.14f*glow),ac,knob);
+  int offset=motion.reduced?(on?29:7):7+Math.round(knob*22);
   if(on)box(a+3,b+3,48,25,26,(ac&0xffffff)|0x27000000);
   box(a+4,b+2,46,24,24,hue);
   rim(a+4,b+2,46,24,24,hov?TEXT:tint(hue,TEXT,.09f));
-  box(a+(on?29:7),b+6,18,18,18,0x35000000);
-  box(a+(on?29:7),b+5,18,18,18,on?contrast(ac):TEXT);
+  box(a+offset,b+6,18,18,18,0x35000000);
+  box(a+offset,b+5,18,18,18,tint(TEXT,contrast(ac),knob));
  }
  private BufferedImage activeTexture(int t){
   var id=net.minecraft.util.Identifier.of("minecraft","textures/item/"+Library.key(mat,t));
@@ -275,27 +329,35 @@ public final class Menu extends Screen {
   int w=Math.max(2,h/12);box(a,b,w,h,0,TEXT);box(a+w*3,b,w,h,0,TEXT);
  }
  private void drawUi(){
-  spin.clear();dragOnly.clear();
+  motion.layout();spin.clear();dragOnly.clear();
   hits.clear();
   int h=2160,w=h*16/9;
   if(screen==null||screen.getHeight()!=h)screen=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
   g=screen.createGraphics();g.scale(w/960.,h/660.);
   g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
   g.setRenderingHint(RenderingHints.KEY_RENDERING,RenderingHints.VALUE_RENDER_QUALITY);
-  BG=surface;BTN=controls;
+  float blend=themeStart==null?1:motion.fade("theme",true,UiMotion.CHANGE);
+  BG=blend==1?surface:tint(themeStart[0],surface,blend);
+  BTN=blend==1?controls:tint(themeStart[1],controls,blend);
   TEXT=contrast(BG)==contrast(letters)?contrast(BG):letters;
+  if(blend<1)TEXT=tint(themeStart[2],TEXT,blend);else themeStart=null;
   DIM=tint(TEXT,BG,.30f);LINE=tint(BG,TEXT,.135f);CARD=tint(BG,TEXT,.055f);
   g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
   g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
   g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,960,660);g.setComposite(AlphaComposite.SrcOver);
   float phase=(System.nanoTime()/1e9*speed%1<0?0:(float)(System.nanoTime()/1e9*speed%1));
   ac=chroma?Color.HSBtoRGB(phase,.48f,1):accent;
+  if(blend<1)ac=tint(themeStart[3],ac,blend);
   g.translate(-inset(),60);
   if(lib!=null&&pending==null)navigation();
   if(page==6&&lib!=null&&pending==null){landing();ghost();g.dispose();return;}
   if(page==3&&lib!=null&&pending==null){library();ghost();g.dispose();return;}
 
-  if(pending!=null){frame(310,261,340,78,22);symbol(332,289,14,ac);text(status,371,308,17,TEXT,false,265);g.dispose();return;}
+  if(pending!=null){
+   frame(285,225,390,150,24);text(status,310,264,16,TEXT,true,345);
+   placeholder(310,284,64,64);placeholder(392,288,238,18);placeholder(392,323,148,12);
+   g.dispose();return;
+  }
   if(page==1&&selected<0&&canvas!=null)studio();else workbench();ghost();g.dispose();
  }
  private Library.Source restrict;
@@ -304,24 +366,13 @@ public final class Menu extends Screen {
  private final float[] studioDepth=new float[384*384];
  private double yaw=.64,pitch=.41,modelZoom=1;private boolean studioModel;
  private BufferedImage[] viewingFaces;
- private final Glide cards=new Glide(),packsScroll=new Glide(),choicesScroll=new Glide(),modes=new Glide();
- private static final class Glide {
-  double at,to,max;
-  int pos(){return (int)Math.round(at);}
-  void reset(){at=to=0;}
-  void limit(int size){max=Math.max(0,size);to=Math.clamp(to,0,max);at=Math.clamp(at,0,max);}
-  void move(double delta){to=Math.clamp(to+delta,0,max);}
-  boolean step(double f){
-   int before=pos();at+=(to-at)*f;if(Math.abs(to-at)<.35)at=to;
-   return before!=pos();
-  }
- }
+ private final UiMotion.Scroll cards=new UiMotion.Scroll(),packsScroll=new UiMotion.Scroll(),choicesScroll=new UiMotion.Scroll(),modes=new UiMotion.Scroll();
  private int clipTop=0,clipBottom=600;
  private Shape beforeClip;
  private void viewport(int top,int bottom){
   clipTop=top;clipBottom=bottom;beforeClip=g.getClip();g.clipRect(0,top,960,bottom-top);
  }
- private void endViewport(Glide scroll,int x){
+ private void endViewport(UiMotion.Scroll scroll,int x){
   g.setClip(beforeClip);
   int h=clipBottom-clipTop;
   if(scroll.max>0){
@@ -332,7 +383,7 @@ public final class Menu extends Screen {
   clipTop=0;clipBottom=600;
  }
  private static boolean autoHide;
- private final Glide sidebarSlide=new Glide();
+ private final UiMotion.Scroll sidebarSlide=new UiMotion.Scroll();
  private boolean sidebarOpen;
  private long lastHover;
  private int rail(){return 184-sidebarSlide.pos();}
@@ -452,10 +503,8 @@ public final class Menu extends Screen {
   cards.to=Math.min(part.top(),cards.max);
   cards.at=Math.clamp(cards.at,cards.to-176,cards.to+176);
  }
- private long scrollTime;
  private void glide(long now){
-  double dt=Math.clamp((now-scrollTime)*1e-9,.001,.05);scrollTime=now;
-  double f=1-Math.exp(-dt*21);
+  double f=motion.reduced?-1:motion.dt;
   if(page==1&&studioModel)refresh|=studioScroll.step(f);
   if(selected>=0)refresh|=choicesScroll.step(f);
   else if(page==3){
@@ -463,15 +512,13 @@ public final class Menu extends Screen {
    if(cards.step(f)){syncMode(false);refresh=true;}
    refresh|=modes.step(f);if(sourceList)refresh|=sourceScroll.step(f);
   }
-  else if(page==0)refresh|=findScroll.step(f);
+  else if(page==0){refresh|=findScroll.step(f);refresh|=packsScroll.step(f);}
   else if(page>=4)refresh|=packsScroll.step(f);
  }
  private String packQuery="";
  private void heart(int x,int y,Library.Source pack){
   boolean saved=lib.favorite(pack);
-  boolean hv=hit(x,y,36,36,()->{
-   try{lib.star(pack);status=lib.favorite(pack)?"Added to favorites.":"Removed from favorites.";}catch(Exception e){error(e);}
-  });
+  boolean hv=hit(x,y,36,36,()->favorite(pack));
   heartShape(x,y,saved,hv);
  }
  private void heartShape(int x,int y,boolean saved,boolean hv){
@@ -497,8 +544,9 @@ public final class Menu extends Screen {
  private void pill(String title,int a,int b,int w,int h,boolean primary,Runnable action){
   boolean over=hit(a,b,w,h,action);
   int base=primary?TEXT:BG;
-  box(a,b,w,h,h,over?tint(base,primary?BG:TEXT,.12f):base);
-  rim(a,b,w,h,h,over?TEXT:primary?base:LINE);
+  float glow=hover("pill"+a+":"+b,over);
+  box(a,b,w,h,h,tint(base,primary?BG:TEXT,.12f*glow));
+  rim(a,b,w,h,h,tint(primary?base:LINE,TEXT,glow));
   centered(title,a+w/2,b+h/2+5,14,primary?BG:TEXT,true);
  }
  // Center the narrower lists and settings using the same offset for drawing and input.
@@ -516,7 +564,8 @@ public final class Menu extends Screen {
    boolean active=SECTIONS[section()]==id;
    if(active)tabGoal=a-origin+w/2.;
    boolean hover=hit(a,-47,w,34,()->arm(1,id,TAB_NAME[id],null,()->visit(id)));
-   if(active||hover)box(a,-47,w,34,34,active?TEXT:tint(BTN,TEXT,.09f));
+   float glow=hover("tab"+id,hover);
+   if(active||glow>0)box(a,-47,w,34,34,active?TEXT:tint(BTN,TEXT,.09f*glow));
    centered(TAB_NAME[id],a+w/2,-25,14,active?BG:hover?TEXT:DIM,active);
    a+=w;
   }
@@ -571,7 +620,7 @@ public final class Menu extends Screen {
   if(selected<0&&(page==0||page>=4)){
    int a=419;
    if(!packQuery.isEmpty())hit(843,20,40,40,()->{clearFind();packsScroll.reset();});
-   hit(a,19,468,43,()->{reviewing=false;focus=5;});box(a,19,468,43,14,CARD);rim(a,19,468,43,14,focus==5?ac:LINE);symbol(a+11,28,13,DIM);
+   hit(a,19,468,43,()->{reviewing=false;focus=5;});box(a,19,468,43,14,CARD);rim(a,19,468,43,14,field(5));symbol(a+11,28,13,DIM);
    String prompt=page==0?"Modes, textures, packs":page==5&&!favoritePacks?"Search modes":"Search packs";
    text(focus==5?packQuery+"|":packQuery.isEmpty()?prompt:packQuery,a+46,46,15,focus==5?TEXT:DIM,false,360);
    if(focus!=5&&packQuery.isEmpty())text("Ctrl+K",822,46,13,DIM,true,60);else if(!packQuery.isEmpty())symbol(851,28,6,DIM);
@@ -594,6 +643,10 @@ public final class Menu extends Screen {
     text(status,404,578,13,DIM,false,364);
     boolean applied=skyIndex>0&&skyIndex==lib.pick[2];
     button(applied?"In use":"Use sky",784,553,145,38,!applied,()->useSky(true));
+   }else if(page==2&&selected<0){
+    t("Reduced motion",239,578,15,TEXT);
+    toggleSwitch(388,559,reducedMotion,()->{reducedMotion=!reducedMotion;saveSettings();});
+    text(status,466,578,14,DIM,false,464);
    }else text(status,239,578,15,DIM,false,692);
   }
  }
@@ -601,7 +654,7 @@ public final class Menu extends Screen {
  private boolean favoritePacks;
  private boolean reviewing,sourceList,packChanged;
  private int cursor;
- private final Glide sourceScroll=new Glide(),findScroll=new Glide();
+ private final UiMotion.Scroll sourceScroll=new UiMotion.Scroll(),findScroll=new UiMotion.Scroll();
  private record Result(String title,String kind,String key,Runnable open,int rank){}
  private final List<Result> foundRows=new ArrayList<>();
  private String lastFind;
@@ -718,11 +771,15 @@ public final class Menu extends Screen {
    var option=sources.get(i);boolean active=sourceIndex==i;
    var thumbnail=sample(Variants.available(target,option,lib),option);
    boolean over=hit(704,y,230,52,()->arm(3,index,option.label(),thumbnail,()->{sourceList=false;sourceIndex=index;source(0);queueChoice();}));
-   box(704,y,230,52,11,active?tint(BG,ac,.19f):over?tint(BG,ac,.1f):BTN);
+   Row row=row("source"+option.label(),704,y,230,52,sourceScroll.pos());
+   float glow=row.hover;
+   spin.overlay(drawerAlpha*row.opacity,motion.reduced?0:Math.round(14*(1-drawerAlpha)));
+   box(704,y,230,52,11,active?tint(BG,ac,.19f):tint(BTN,ac,.1f*glow));
    if(UiAssets.gui(target))fit(thumbnail,711,y+8,36,36);
-   else spin.add(model(selectedEntry,target,thumbnail,option),target,thumbnail,null,711,y+8,36,311,491);
+   else spin.add(model(selectedEntry,target,thumbnail,option),target,thumbnail,null,Math.round(819-108*row.scale),Math.round(y+26-18*row.scale+row.dy),Math.round(36*row.scale),311,491);
    text(option.label(),757,y+31,13,active?ac:TEXT,true,151);
    if(active)symbol(905,y+14,7,ac);
+   endRow(row);
    if(over)hoverName=option.label();
   }
   endViewport(sourceScroll,938);
@@ -743,9 +800,10 @@ public final class Menu extends Screen {
    int j=i,a=235+slot%3*237,b=98+slot/3*84;slot++;
    boolean fav=hit(a+181,b+31,36,36,()->{if(!modeStars.remove(name))modeStars.add(name);saveSettings();});
    boolean hv=hit(a,b,222,71,()->browseMode(j,null));
+   float glow=hover("mode"+j,hv);
    int bg=modeStars.contains(name)?tint(BG,ac,.085f):tint(BG,TEXT,.047f);
-   box(a,b,222,71,16,hv?tint(bg,ac,.10f):bg);
-   rim(a,b,222,71,16,hv?ac:LINE);
+   box(a,b,222,71,16,tint(bg,ac,.10f*glow));
+   rim(a,b,222,71,16,tint(LINE,ac,glow));
    var keys=Catalog.tabs.get(j);
    box(a+13,b+11,49,49,14,tint(BG,ac,hv?.16f:.066f));
    tile(keys.get(0),thumb(keys.get(0)),a+19,b+17,37,98,506);
@@ -770,16 +828,18 @@ public final class Menu extends Screen {
    long count=Catalog.tabs.get(2).stream().filter(k->Variants.has(source,k)).count();
    boolean hv=hit(x,y,285,70,()->{
     if(count>0)browseMode(0,source);
-    else if(source.has[2]){lib.pick[2]=lib.choices.get(2).indexOf(source);preview();apply();}
+    else if(source.has[2]){skyIndex=lib.choices.get(2).indexOf(source);useSky(true);preview();}
     else status="No matching textures found.";
    });
-   box(x,y,340,114,15,hv?tint(BG,ac,.09f):CARD);rim(x,y,340,114,15,hv?ac:LINE);
+   Row row=row("pack"+source.path,x,y,340,114,packsScroll.pos());
+   box(x,y,340,114,15,tint(CARD,ac,.08f*row.hover));rim(x,y,340,114,15,tint(LINE,ac,row.hover));
    text(source.title(),x+17,y+32,16,TEXT,true,260);
    heart(x+292,y+7,source);
    text(count>0?count+" textures":source.has[2]?"Apply sky":"No matching textures",x+17,y+57,14,DIM,false,265);
    if(count>0)button("Browse",x+14,y+69,103,34,false,()->browseMode(0,source));
    if(!source.motion.isEmpty()&&count>0)button("Animations",x+125,y+69,129,34,false,()->animations(source));
    if(!source.ui.isEmpty())button("UI",x+262,y+69,64,34,false,()->browseMode(UiAssets.FIRST,source));
+   endRow(row);
   }
   endViewport(packsScroll,937);
   text(list.size()+" packs",239,513,15,DIM,false,260);
@@ -808,9 +868,10 @@ public final class Menu extends Screen {
   }
   boolean on=lib.get(2)!=null;
   button("ON",704,20,80,40,on,()->useSky(true));
+  marker("skies",on?744:838,64);
   button("OFF",798,20,80,40,!on,()->useSky(false));
   var matches=filtered();matches.remove(Integer.valueOf(0));
-  hit(411,18,275,44,()->focus=1);box(411,18,275,44,22,CARD);rim(411,18,275,44,22,focus==1?ac:LINE);
+  hit(411,18,275,44,()->focus=1);box(411,18,275,44,22,CARD);rim(411,18,275,44,22,field(1));
   symbol(422,28,13,DIM);
   text(focus==1?query+"|":query.isEmpty()?"Search skies":query,455,46,15,focus==1?TEXT:DIM,false,182);
   if(!query.isEmpty())quiet("",6,642,19,42,false,()->{query="";choicesScroll.reset();});
@@ -822,13 +883,18 @@ public final class Menu extends Screen {
    var source=skies.get(id);
    boolean active=lib.pick[2]==id,chosen=skyIndex==id;
    boolean over=hit(a,b,216,208,()->{skyIndex=id;status=source.title();});
-   box(a,b,216,208,20,chosen?tint(BG,TEXT,.14f):over?LINE:CARD);
-   rim(a,b,216,208,20,chosen?ac:over?DIM:LINE);
-   String message=skyView.add(source,a+6,b+6);
-   if(message!=null)text(message,a+16,b+87,13,DIM,false,189);
+   String key="sky"+source.path;
+   Row row=row(key,a,b,216,208,choicesScroll.pos());
+   box(a,b,216,208,20,chosen?tint(BG,TEXT,.14f):tint(CARD,LINE,row.hover));
+   rim(a,b,216,208,20,chosen?ac:tint(LINE,DIM,row.hover));
+   String message=skyView.add(source,a+6,b+6,row.scale,row.dy,row.opacity,motion);
+   if("Loading sky…".equals(message))placeholder(a+6,b+6,204,146);
+   else if(message!=null)text(message,a+16,b+87,13,DIM,false,189);
    box(a+1,b+159,214,1,0,LINE);
    text(source.title(),a+13,b+189,14,TEXT,true,active?162:190);
-   if(active)symbol(a+179,b+171,7,ac);
+   float tick=motion.fade("active"+key,active,UiMotion.CHANGE);
+   if(tick>0)symbol(a+179,b+171,7,tint(CARD,ac,tick));
+   endRow(row);
 
   }
   endViewport(choicesScroll,937);
@@ -840,20 +906,28 @@ public final class Menu extends Screen {
   if(lib.pick[2]==value)return;
   int old=lib.pick[2];lib.pick[2]=value;apply();
   if(status.startsWith("Error")){lib.pick[2]=old;return;}
+  String prior=lastSky;
   lastSky=lib.choices.get(2).get(skyIndex).path.toString();saveSettings();
+  var library=lib;
+  if(!notices.isEmpty()){
+   Notice n=notices.getFirst();n.label=on?"Custom sky enabled":"Custom sky disabled";
+   n.valid=()->lib==library&&lib.pick[2]==value;
+   n.undo=()->{lib.pick[2]=old;if(old>0)skyIndex=old;lastSky=prior;saveSettings();apply();};
+  }
  }
  private void list(){
   var matches=filtered();choicesScroll.limit(matches.size()*62-7-371);
-  hit(239,102,559,45,()->focus=1);box(239,102,559,45,14,CARD);rim(239,102,559,45,14,focus==1?ac:LINE);
+  hit(239,102,559,45,()->focus=1);box(239,102,559,45,14,CARD);rim(239,102,559,45,14,field(1));
   symbol(253,113,13,DIM);text(focus==1?query+"|":query.isEmpty()?"Search packs":query,291,131,17,focus==1?TEXT:DIM,false,390);
   button("Clear",810,102,121,45,false,()->{query="";choicesScroll.reset();});
   viewport(164,535);
   for(int i=choicesScroll.pos()/62;i<matches.size();i++){
    int id=matches.get(i),b=164+i*62-choicesScroll.pos();if(b>=535)break;boolean on=lib.pick[selected]==id;
    boolean hov=hit(239,b,692,55,()->{lib.pick[selected]=id;chosen(selected);});
-   box(239,b,692,55,14,on?tint(BG,ac,.12f):hov?LINE:CARD);rim(239,b,692,55,14,on?tint(BG,ac,.44f):LINE);symbol(254,b+15,id==0?14:selected==2?1:0,on?ac:DIM);
+   Row row=row("pick"+selected+":"+id,239,b,692,55,choicesScroll.pos());
+   box(239,b,692,55,14,on?tint(BG,ac,.12f):tint(CARD,LINE,row.hover));rim(239,b,692,55,14,on?tint(BG,ac,.44f):LINE);symbol(254,b+15,id==0?14:selected==2?1:0,on?ac:DIM);
    text(id==0?"Use active packs":lib.choices.get(selected).get(id).title(),292,b+34,17,on?ac:TEXT,true,567);
-   symbol(885,b+15,on?7:10,on?ac:DIM);
+   symbol(885,b+15,on?7:10,on?ac:DIM);endRow(row);
   }
   endViewport(choicesScroll,937);
   if(matches.isEmpty())empty(247,214,"No matching packs","Try a different search.");
@@ -1291,7 +1365,7 @@ public final class Menu extends Screen {
 
   text(motionOnly?"Animations":"Textures",24,47,23,TEXT,true,160);
   int searchWidth=filter.isEmpty()?355:286;
-  hit(186,17,searchWidth,42,this::search);box(186,17,searchWidth,42,14,CARD);rim(186,17,searchWidth,42,14,focus==4?ac:LINE);symbol(199,26,13,DIM);
+  hit(186,17,searchWidth,42,this::search);box(186,17,searchWidth,42,14,CARD);rim(186,17,searchWidth,42,14,field(4));symbol(199,26,13,DIM);
   text(focus==4?filter+"|":filter.isEmpty()?"Search "+(restrict==null?"textures     Ctrl+K":restrict.title()):filter,232,44,16,focus==4?TEXT:DIM,false,searchWidth-54);
   if(!filter.isEmpty())quiet("",6,482,17,48,false,()->{details=false;filter="";results(true);});
   if(restrict==null)button("Sources",557,17,123,42,false,()->go(4));
@@ -1323,7 +1397,9 @@ public final class Menu extends Screen {
    int h=i<0?28:34;
    boolean active=j==category||j==1&&category>=100||j==0&&UiAssets.group(category);
    boolean hover=shift<45&&hit(Math.max(10,14-shift),y,159-shift-Math.max(10,14-shift),h,()->switchMode(j));
-   if(active||hover)box(14-shift,y,145,h,9,active?tint(BG,ac,.17f):CARD);
+   float glow=hover("filter"+j,hover);
+   if(active||glow>0)box(14-shift,y,145,h,9,active?tint(BG,ac,.17f):tint(BG,CARD,glow));
+   if(active)box(14-shift,Math.round(motion.position("filterY",y+modes.pos(),UiMotion.CHANGE))-modes.pos()+4,2,h-8,2,ac);
    text(sectionName(j),21-shift,y+h/2+5,j>=100?12:13,active?ac:TEXT,active,103);
    int count=0;for(var section:sections)if(section.id()==j||j==1&&section.id()>=100||j==0&&UiAssets.group(section.id()))count+=section.items().size();
    if(filter.isBlank())text(""+count,127-shift,y+h/2+5,11,active?ac:DIM,false,31);
@@ -1360,8 +1436,9 @@ public final class Menu extends Screen {
    var queued=MixDraft.picks.get(k);
    if(queued!=null)label=queued.label();
    if(hov)tip=title+"   ·   "+label+"   ·   "+num+" packs";
-   box(a,b,tw,CARD_HEIGHT,20,on?tint(BG,ac,.13f):hov?LINE:tint(BG,TEXT,.055f));
-   rim(a,b,tw,CARD_HEIGHT,20,on||hov?ac:queued!=null?tint(BG,ac,.38f):LINE);
+   float glow=hover("tile"+token,hov);
+   box(a,b,tw,CARD_HEIGHT,20,on?tint(BG,ac,.13f):tint(CARD,LINE,glow));
+   rim(a,b,tw,CARD_HEIGHT,20,on?ac:tint(queued!=null?tint(BG,ac,.38f):LINE,ac,glow));
    box(a+1,b+144,tw-2,1,0,LINE);
    var image=thumb(k);
    if(UiAssets.gui(k))fit(image,a+16,b+12,tw-32,120);
@@ -1369,8 +1446,9 @@ public final class Menu extends Screen {
     var mesh=model(entry,k,image,null);
     spin.add(mesh,k,image,mesh==null&&k.startsWith(Catalog.BLOCK)?caps(k,image):null,a+tw/2-68,b+4,136,117,537);
    }
-   if(queued!=null){
-    box(a+5,b+6,15,15,15,ac);stroke(1.7f,contrast(ac));
+   float tick=motion.fade("queued"+token,queued!=null,UiMotion.CHANGE);
+   if(tick>0){
+    box(a+5,b+6,15,15,15,tint(CARD,ac,tick));stroke(1.7f,tint(CARD,contrast(ac),tick));
     path(a+8,b+13,a+11,b+16,a+17,b+10);
    }
    if(num>0&&hov)text(""+num,a+tw-22,b+16,11,DIM,false,21);
@@ -1380,7 +1458,16 @@ public final class Menu extends Screen {
   }
   endViewport(cards,details?685:936);
   if(matches.isEmpty())empty(249,269,"No matching textures","Try another name or clear the filter.");
-  if(sourceList&&details&&!matches.isEmpty())sourceDrawer();
+  if(details&&!matches.isEmpty()&&(sourceList||drawerAlpha>0)){
+   var original=g;g=(Graphics2D)g.create();
+   int first=hits.size();
+   g.translate(motion.reduced?0:14*(1-drawerAlpha),0);
+   g.setComposite(AlphaComposite.SrcOver.derive(drawerAlpha));
+   spin.overlay(drawerAlpha,motion.reduced?0:Math.round(14*(1-drawerAlpha)));
+   try{sourceDrawer();}finally{spin.overlay(1,0);}
+   if(!sourceList)hits.subList(first,hits.size()).clear();
+   g.dispose();g=original;
+  }
   else if(details&&!matches.isEmpty()){
    var entry=creative.entries.get(selectedCard);
    text(entry==null?Catalog.title(target):entry.name(),709,109,17,TEXT,true,167);
@@ -1616,10 +1703,11 @@ public final class Menu extends Screen {
   boolean hovered=hit(a,b,w,h,fn),save=active&&(label.startsWith("Save")||label.equals("Browse packs"));
   boolean disabled=page==1&&(label.equals("Undo")&&undo.isEmpty()||label.equals("Redo")&&redo.isEmpty());
   int base=save?ac:active?tint(BG,ac,.24f):BTN;
-  if(hovered&&!disabled)base=tint(base,save?contrast(base):ac,.11f);
+  float glow=hover("btn"+a+":"+b,hovered&&!disabled);
+  base=tint(base,save?contrast(base):ac,.11f*glow);
   box(a,b,w,h,h,base);
   rim(a,b,w,h,h,tint(base,TEXT,.105f));
-  if(hovered&&!disabled||active&&!save)rim(a,b,w,h,h,tint(base,ac,hovered?.76f:.42f));
+  if(glow>0||active&&!save)rim(a,b,w,h,h,tint(base,ac,active?.42f+glow*.34f:.76f*glow));
   int fg=save?contrast(base):disabled?tint(BG,TEXT,.39f):active?tint(ac,TEXT,.33f):TEXT;
   int size=save?(label.length()>13?14:16):w<90?13:14;
   g.setFont(Type.face(Font.BOLD,size));
@@ -1629,7 +1717,8 @@ public final class Menu extends Screen {
   text(label,start,b+h/2+size/3,size,fg,true,a+w-start-3);
   if(label.startsWith("#")&&label.endsWith("|")){
    rim(a,b,w,h,h,tint(TEXT,ac,.35f));
-   if(input.length()==6){stroke(2,TEXT);path(a+w-21,b+h/2,a+w-17,b+h/2+4,a+w-10,b+h/2-5);}
+   float tick=motion.fade("valid"+a,input.length()==6,UiMotion.CHANGE);
+   if(tick>0){stroke(2,tint(base,TEXT,tick));path(a+w-21,b+h/2,a+w-17,b+h/2+4,a+w-10,b+h/2-5);}
   }
  }
  private void caption(String title,int x,int y){text(title,x,y,12,DIM,true,200);}
@@ -1640,6 +1729,7 @@ public final class Menu extends Screen {
   box(218,78,420,496,24,tint(BG,TEXT,.024f));rim(218,78,420,496,24,LINE);
   text("Pixel studio",14,32,22,TEXT,true,188);
   text(Catalog.title(artKey)+(dirty?"  •":""),15,56,14,dirty?ac:DIM,false,182);
+  marker("studio",studioModel?326:250,63);
   button("Paint",213,17,75,42,!studioModel,()->setModel(false));
   button("3D",296,17,60,42,studioModel,()->setModel(true));
   if(editingClip!=null)button(still?"Restore":"Still",368,17,94,42,still,this::toggleStill);
@@ -1680,7 +1770,7 @@ public final class Menu extends Screen {
   freehand=smoothMode;studioModel=false;picking=false;
   status=freehand?(expandInk()?"Grid off   ·   First stroke expands this texture to 256 × 256.":"Grid off   ·   Smooth strokes at the current resolution."):"Pixel brush   ·   Toggle Grid beside the brush.";
  }
- private final Glide studioScroll=new Glide();
+ private final UiMotion.Scroll studioScroll=new UiMotion.Scroll();
  private List<Catalog.Choice> studioOptions;
  private String studioKey="";
  private void studioSources(){
@@ -2015,6 +2105,7 @@ public final class Menu extends Screen {
  }
 
  private void theme(boolean white){
+  themeStart=new int[]{BG,BTN,TEXT,ac};motion.reset("theme");
   surface=white?0xfffaf9f6:0xff0e0e10;
   controls=white?0xffe6e5e3:0xff1b1b20;
   letters=white?0xff1b1b1e:0xfff0efed;
@@ -2045,7 +2136,8 @@ public final class Menu extends Screen {
   box(255,468,654,1,0,LINE);
   t("Menu key",258,507,17,TEXT);
   t("Theme",558,507,16,TEXT);
-  boolean white=contrast(BG)==0xff09090c;
+  boolean white=contrast(surface)==0xff09090c;
+  marker("theme",white?842:705,524);
   button("Dark",642,480,126,40,!white,()->theme(false));
   button("White",779,480,126,40,white,()->theme(true));
   String name=hot>=290&&hot<=314?"F"+(hot-289):hot>=32&&hot<=126?""+(char)hot:"Key "+hot;
@@ -2081,10 +2173,11 @@ public final class Menu extends Screen {
    if(k==256){gesture=null;painting=false;history(false);}
    return true;
   }
+  if(closing){closing=false;return true;}
   if(palette)return commandKey(k,key.modifiers());
-  if(!binding&&pending==null&&lib!=null&&!switching&&!turning&&!panning&&slider==0){
+  if(!binding&&pending==null&&lib!=null&&!closing&&!turning&&!panning&&slider==0){
    if(k==75&&(key.modifiers()&10)!=0){
-    palette=true;command="";keyboardHit=null;held=false;rebuildCommands();return true;
+    palette=true;captureBackground=true;command="";keyboardHit=null;held=false;rebuildCommands();return true;
    }
    if(k==258&&!hits.isEmpty()){
     var stops=hits.stream().filter(h->!dragOnly.contains(h)&&h.h>=15).toList();
@@ -2199,17 +2292,13 @@ public final class Menu extends Screen {
   }
   keyboardHit=null;pressed=null;
   if(carry!=0)cancelCarry();
-  if(switching||lastView!=viewKey()||gesture!=null&&painting)return true;
+  if(closing){closing=false;return true;}
+  if(lastView!=viewKey()||gesture!=null&&painting)return true;
   pointer(click.x(),click.y());smoothX=aimX=mx;smoothY=aimY=my;dragTime=System.nanoTime();painting=false;refresh=true;focus=0;binding=false;
-  if(until>0&&page==1&&over(mx,my)&&previousDraft==null)until=0;
-  if(until>0&&mx>=inset()+298&&mx<inset()+662&&my>=478&&my<526){
-   if(mx>=inset()+574&&mx<inset()+654&&my>=485&&my<519)revert();
-   else until=0;
-   return true;
-  }
+  if(toastClick())return true;
   if(page==1&&(my<17||my>=59||mx<510||mx>=665))resetUntil=0;
   sectionUntil=0;
-  dots.pulse(click.x(),click.y());
+  if(!reducedMotion)dots.pulse(click.x(),click.y());
   if(page==3&&click.button()==1&&pending==null&&my>=117&&my<537){
    for(var card:visibleCards)if(mx>=card.x()&&mx<card.x()+card.w()&&my>=card.y()&&my<card.y()+CARD_HEIGHT){
     String key=texture(card.key());
@@ -2243,7 +2332,7 @@ public final class Menu extends Screen {
    if(tool==1&&click.button()==0){point(prevX,prevY,(opacity<<24)|(ink&0xffffff),true);return true;}
    painting=true;stroke(click.button());return true;
   }
-  if(click.button()==0)for(Hit h:hits)if(h.inside(mx,my)){held=true;pressed=h;h.fn.run();return true;}
+  if(click.button()==0)for(Hit h:hits)if(h.inside(mx,my)){held=true;pressUntil=motion.time+.075;pressView=viewKey();pressed=h;h.fn.run();return true;}
   return true;
  }
  private static boolean smooth=true;
@@ -2252,7 +2341,7 @@ public final class Menu extends Screen {
  // Draw just the small feedback overlay without re-uploading the menu texture.
  private void feedback(DrawContext c,long now){
   float t=(now-burst)/280000000f;
-  if(t<0||t>=1||!smooth||switching)return;
+  if(t<0||t>=1||!smooth||motion.reduced||closing)return;
   int col=(ac&0xffffff)|(Math.round(198*(1-t)*(1-t))<<24);
   for(int i=0;i<8;i++){
    double a=i*Math.PI/4,d=6+18*(1-(1-t)*(1-t));
@@ -2282,7 +2371,7 @@ public final class Menu extends Screen {
   if(pickingFace&&Math.hypot(mx-faceStartX,my-faceStartY)>4)pickingFace=false;
   if(turning||panning||slider!=0){
    aimX=mx;aimY=my;
-   if(!smooth||slider==6)advanceDrag(true);
+   if(reducedMotion||!smooth||slider==6)advanceDrag(true);
    return true;
   }
   if(edit&&painting&&gesture!=null)moveGesture();
@@ -2340,7 +2429,7 @@ public final class Menu extends Screen {
  }
  private void motion(){
   if(!moving&&Math.hypot(mx-pickX,my-pickY)>4)moving=true;
-  if(moving){aimX=mx;aimY=my;if(!smooth){smoothX=mx;smoothY=my;}
+  if(moving){aimX=mx;aimY=my;if(reducedMotion||!smooth){smoothX=mx;smoothY=my;}
    int location=carry==1?tabSlot():carry==2?frameSlot():dropZone()?1:0;
    if(location!=marker){marker=location;refresh=true;}}
  }
@@ -2354,10 +2443,17 @@ public final class Menu extends Screen {
   try{
    if(!moving){tap.run();return;}
    if(carry==1&&my<16){
+    int[] original=SECTIONS.clone();
     int from=sectionIndex(carried),to=tabSlot();
     if(from<to)System.arraycopy(SECTIONS,from+1,SECTIONS,from,to-from);
     if(from>to)System.arraycopy(SECTIONS,to,SECTIONS,to+1,from-to);
     SECTIONS[to]=carried;saveSettings();
+    if(from!=to){
+     int[] changed=SECTIONS.clone();
+     Notice n=notifyUser("Tabs reordered");
+     n.valid=()->Arrays.equals(SECTIONS,changed);
+     n.undo=()->{System.arraycopy(original,0,SECTIONS,0,original.length);saveSettings();};
+    }
    }else if(carry==2&&my>=432&&my<=502&&mx>=659&&mx<945)moveFrame(carried,frameSlot());
    else if(dropZone())tap.run();
   }finally{cancelCarry();}
@@ -2371,26 +2467,71 @@ public final class Menu extends Screen {
  private int highlight,firstCommand;
  private final List<Result> commands=new ArrayList<>();
  private Hit keyboardHit,pressed;
+ private double pressUntil;
+ private int pressView;
+ private boolean pressing(){return pressView==viewKey()&&(held||motion.time<pressUntil);}
  private int focusView;
- private String notice="";
- private long until;
- private Map<String,MixDraft.Pick> previousDraft,currentDraft;
- private void notifyUser(String label){
-  notice=label;until=System.nanoTime()+3900000000L;previousDraft=currentDraft=null;refresh=true;
+ private static final class Notice {
+  String label;
+  Runnable undo;
+  java.util.function.BooleanSupplier valid;
+  double expires;
+  int id;
+  boolean dismissed;
+  float opacity,offset;
+  Notice(int id,String label,double expires){this.id=id;this.label=label;this.expires=expires;}
+  boolean actionable(){return !dismissed&&undo!=null&&valid.getAsBoolean();}
+ }
+ private final List<Notice> notices=new ArrayList<>();
+ private int sequence;
+ private Notice notifyUser(String label){
+  Notice n=new Notice(++sequence,label,motion.time+4);
+  notices.addFirst(n);if(notices.size()>3)notices.removeLast();
+  refresh=true;return n;
  }
  private void rememberDraft(String label,Runnable change){
   var before=new LinkedHashMap<>(MixDraft.picks);
   change.run();
   if(before.equals(MixDraft.picks))return;
-  notifyUser(label);previousDraft=before;currentDraft=Map.copyOf(MixDraft.picks);
+  var after=Map.copyOf(MixDraft.picks);
+  Notice n=notifyUser(label);
+  n.valid=()->MixDraft.picks.equals(after);
+  n.undo=()->{
+   MixDraft.picks.clear();MixDraft.picks.putAll(before);
+   shapes.clear();cache.clear();studioOptions=null;
+   if(page==3){results(false);if(details&&!target.isEmpty())choose(target);}
+   status="";
+  };
  }
- private void revert(){
-  if(previousDraft==null||!MixDraft.picks.equals(currentDraft)||System.nanoTime()>=until)return;
-  MixDraft.picks.clear();MixDraft.picks.putAll(previousDraft);
-  shapes.clear();cache.clear();studioOptions=null;
-  if(page==3){results(false);if(details&&!target.isEmpty())choose(target);}
-  status="";notifyUser("Change undone");
+ private void dismiss(Notice n,boolean undo){
+  if(n.dismissed)return;
+  boolean run=undo&&n.actionable();
+  n.dismissed=true;refresh=true;
+  if(run)n.undo.run();
  }
+ private boolean toastClick(){
+  int slot=0;
+  for(Notice n:notices){
+   if(n.dismissed)continue;
+   int a=inset()+298,b=478-56*slot++;
+   if(mx>=a&&mx<a+364&&my>=b&&my<b+48){
+    dismiss(n,mx>=a+276&&mx<a+356&&my>=b+7&&my<b+41);
+    return true;
+   }
+  }
+  return false;
+ }
+ private void advanceNotices(){
+  int slot=0;
+  for(var it=notices.iterator();it.hasNext();){
+   Notice n=it.next();
+   if(!n.dismissed&&motion.time>=n.expires){n.dismissed=true;refresh=true;}
+   n.opacity=motion.fade("toast"+n.id,!n.dismissed,UiMotion.PANEL);
+   if(n.dismissed&&n.opacity==0){it.remove();refresh=true;continue;}
+   if(!n.dismissed)n.offset=motion.position("slot"+n.id,slot++*56,UiMotion.CHANGE);
+  }
+ }
+
  private void glass(int a,int b,int w,int h,int radius){
   box(a-5,b+5,w+10,h+7,radius+8,0x10000000);
   box(a-2,b+2,w+4,h+4,radius+4,0x23000000);
@@ -2399,6 +2540,9 @@ public final class Menu extends Screen {
   rim(a,b,w,h,radius,tint(BG,TEXT,.21f));
  }
  private void empty(int a,int b,String title,String hint){
+  var original=g;g=(Graphics2D)g.create();
+  float fade=motion.fade("empty"+viewKey()+title,true,UiMotion.CHANGE);
+  g.setComposite(AlphaComposite.SrcOver.derive(fade*((AlphaComposite)original.getComposite()).getAlpha()));
   int shade=tint(BG,TEXT,.08f);
   box(a,b-36,60,60,60,shade);
   stroke(1.7f,DIM);
@@ -2406,6 +2550,7 @@ public final class Menu extends Screen {
   stroke(2,ac);path(a+22,b-10,a+31,b-10);
   text(title,a+80,b-7,17,TEXT,true,395);
   text(hint,a+80,b+16,13,DIM,false,395);
+  g.dispose();g=original;
  }
  private void visit(int id){
   if(page==1&&playback!=null)playStrip();
@@ -2436,24 +2581,59 @@ public final class Menu extends Screen {
   if(index>=0&&index<commands.size()){focus=0;packQuery="";commands.get(index).open().run();}
  }
  private int paletteHeight(){return 134+46*Math.clamp(commands.size(),2,6);}
+ private static final net.minecraft.util.Identifier BLUR=net.minecraft.util.Identifier.of("weaponmixer","palette_blur");
+ private static final net.minecraft.util.Identifier DIALOG=net.minecraft.util.Identifier.of("weaponmixer","palette_dialog");
+ private Panel.Smooth backdrop,dialog;
+ private BufferedImage commandsImage;
+ private boolean captureBackground;
+ private void prepareCommands(){
+  var original=g;
+  if(backdrop==null||backdrop.getImage()==null){
+   backdrop=new Panel.Smooth(240,165);
+   client.getTextureManager().registerTexture(BLUR,backdrop);captureBackground=true;
+  }
+  if(captureBackground){
+   captureBackground=false;
+   var sample=new BufferedImage(240,165,2);
+   var blur=sample.createGraphics();
+   blur.setColor(new Color(BG));blur.fillRect(0,0,240,165);
+   blur.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+   blur.drawImage(screen,0,0,240,165,null);blur.dispose();
+   float[] kernel={.06f,.12f,.2f,.24f,.2f,.12f,.06f};
+   for(int axis:new int[]{1,7}){
+    var k=new java.awt.image.Kernel(axis,7/axis,kernel);
+    sample=new java.awt.image.ConvolveOp(k,java.awt.image.ConvolveOp.EDGE_NO_OP,null).filter(sample,null);
+   }
+   blur=sample.createGraphics();blur.setColor(new Color((BG&0xffffff)|0x85000000,true));
+   blur.fillRect(0,0,240,165);blur.dispose();Panel.copy(sample,backdrop);
+  }
+  if(dialog==null||dialog.getImage()==null){
+   commandsImage=new BufferedImage(2320,1419,2);
+   dialog=new Panel.Smooth(2320,1419);
+   client.getTextureManager().registerTexture(DIALOG,dialog);
+  }
+  g=commandsImage.createGraphics();g.setRenderingHints(original.getRenderingHints());
+  g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,2320,1419);g.setComposite(AlphaComposite.SrcOver);
+  g.scale(4,1419./434);g.translate(-inset()-190,-72);
+  showCommands();g.dispose();g=original;Panel.copy(commandsImage,dialog);
+ }
+ private void drawCommands(DrawContext c){
+  if(paletteAlpha<=0||dialog==null||backdrop==null)return;
+  int color=Math.round(255*paletteAlpha*visibility)<<24|0xffffff;
+  int top=hh/10;
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,BLUR,x,y-top,0f,0f,ww,hh+top,240,165,240,165,color);
+  float scale=motion.reduced?1:.96f+.04f*paletteAlpha;
+  var matrix=c.getMatrices();matrix.pushMatrix();
+  matrix.translate((x+ww*.5f)*(1-scale),(y+hh*(80+paletteHeight()*.5f)/600)*(1-scale));
+  matrix.scale(scale,scale);
+  c.drawTexture(RenderPipelines.GUI_TEXTURED,DIALOG,x+190*ww/960,y+72*hh/600,0f,0f,580*ww/960,434*hh/600,2320,1419,2320,1419,color);
+  matrix.popMatrix();
+ }
+
  private void showCommands(){
   int a=inset()+198;
   hits.clear();clipTop=-60;clipBottom=600;
   int bottom=80+paletteHeight();
-  // Blur the background at low resolution, keeping text in the dialog sharp.
-  var sample=new BufferedImage(240,165,2);
-  var blur=sample.createGraphics();
-  blur.setColor(new Color(BG));blur.fillRect(0,0,240,165);
-  blur.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-  blur.drawImage(screen,0,0,240,165,null);blur.dispose();
-  float[] kernel={.06f,.12f,.2f,.24f,.2f,.12f,.06f};
-  for(int axis:new int[]{1,7}){
-   var k=new java.awt.image.Kernel(axis,7/axis,kernel);
-   sample=new java.awt.image.ConvolveOp(k,java.awt.image.ConvolveOp.EDGE_NO_OP,null).filter(sample,null);
-  }
-  g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-  g.drawImage(sample,inset(),-60,960,660,null);
-  box(inset(),-60,960,660,0,(BG&0xffffff)|0x85000000);
   glass(a,80,564,paletteHeight(),34);
   int edge=tint(TEXT,ac,.38f);
   box(a+18,98,528,52,22,BG);rim(a+18,98,528,52,22,edge);
@@ -2481,62 +2661,68 @@ public final class Menu extends Screen {
   return true;
  }
  private boolean same(Hit a,Hit b){return a!=null&&b!=null&&a.x==b.x&&a.y==b.y&&a.w==b.w&&a.h==b.h;}
- private final BufferedImage toast=new BufferedImage(1140,204,2);
+ private final BufferedImage toast=new BufferedImage(1140,612,2);
  private Panel.Smooth toastTexture;
  private static final net.minecraft.util.Identifier NOTICE=net.minecraft.util.Identifier.of("weaponmixer","notice");
  private void prepareToast(){
   var original=g;
   g=toast.createGraphics();g.setRenderingHints(original.getRenderingHints());
-  g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,1140,204);g.setComposite(AlphaComposite.SrcOver);
-  g.scale(3,3);g.translate(-inset()-290,-470);
-  int a=inset()+298;
-  boolean undoable=previousDraft!=null&&MixDraft.picks.equals(currentDraft);
-  glass(a,478,364,48,30);
-  symbol(a+14,490,7,TEXT);text(notice,a+48,508,14,TEXT,true,undoable?215:300);
-  if(undoable){
-   var undoButton=new Hit(a+276,485,80,34,this::revert);
-   boolean over=undoButton.inside(mx,my)||same(keyboardHit,undoButton);
-   box(a+276,485,80,34,34,over?TEXT:BTN);
-   centered("Undo",a+316,507,14,over?BG:TEXT,true);
-   hits.addFirst(undoButton);
+  g.setComposite(AlphaComposite.Clear);g.fillRect(0,0,1140,612);g.setComposite(AlphaComposite.SrcOver);
+  g.scale(3,3);
+  int slot=0,index=0;
+  for(Notice n:notices){
+   int top=68*(index++)+8;
+   glass(8,top,364,48,30);
+   boolean undoable=n.actionable();
+   symbol(22,top+12,7,TEXT);text(n.label,56,top+30,14,TEXT,true,undoable?215:300);
+   if(undoable){
+    var undoButton=new Hit(inset()+574,485-56*slot,80,34,()->dismiss(n,true));
+    boolean over=undoButton.inside(mx,my)||same(keyboardHit,undoButton);
+    box(284,top+7,80,34,34,over?TEXT:BTN);
+    centered("Undo",324,top+29,14,over?BG:TEXT,true);
+    hits.addFirst(undoButton);
+   }
+   if(!n.dismissed)slot++;
   }
   g.dispose();g=original;
   if(toastTexture==null||toastTexture.getImage()==null){
-   toastTexture=new Panel.Smooth(1140,204);
+   toastTexture=new Panel.Smooth(1140,612);
    client.getTextureManager().registerTexture(NOTICE,toastTexture);
   }
   Panel.copy(toast,toastTexture);
  }
  private void drawToast(DrawContext c,long now){
-  if(toastTexture==null||palette||until<=now||pending!=null||switching)return;
-  float fade=smooth?ease(Math.min((until-now)/190000000f,(now-until+3900000000L)/130000000f)):1;
-  c.drawTexture(RenderPipelines.GUI_TEXTURED,NOTICE,x+ww*290/960,y+hh*470/600,0f,0f,ww*380/960,hh*68/600,1140,204,1140,204,Math.round(255*fade)<<24|0xffffff);
- }
- private void finishUi(){
-  if(palette){showCommands();return;}
-  if(until>0)prepareToast();
-  if(focusView!=viewKey())keyboardHit=null;
-  Hit active=held?pressed:keyboardHit;
-  if(active!=null)for(Hit h:hits)if(same(active,h)){
-   int r=h.h<=46?h.h:20;
-   if(held)box(h.x+1,h.y+1,h.w-2,h.h-2,r,(TEXT&0xffffff)|0x20000000);
-   else{
-    stroke(3,BG);g.drawRoundRect(h.x-2,h.y-2,h.w+4,h.h+4,r,r);
-    stroke(1.6f,tint(TEXT,ac,.32f));g.drawRoundRect(h.x-2,h.y-2,h.w+4,h.h+4,r,r);
-   }
-   break;
+  if(toastTexture==null||palette||pending!=null)return;
+  for(int i=notices.size()-1;i>=0;i--){
+   Notice n=notices.get(i);
+   int top=Math.round(470-n.offset+(motion.reduced?0:38*(1-n.opacity)));
+   c.drawTexture(RenderPipelines.GUI_TEXTURED,NOTICE,x+ww*290/960,y+hh*top/600,0f,i*204f,ww*380/960,hh*68/600,1140,204,1140,612,Math.round(255*n.opacity*visibility)<<24|0xffffff);
   }
  }
- private double tabCenter=-1,tabGoal;
- private long tabTime;
- private void indicator(DrawContext c,long now){
-  double dt=Math.max(0,now-tabTime)/1e9;tabTime=now;
-  if(tabCenter<0||!smooth)tabCenter=tabGoal;
-  else tabCenter+=(tabGoal-tabCenter)*(1-Math.exp(-dt*19));
-  int cx=x+(int)Math.round(tabCenter*ww/960.),base=y-Math.max(1,hh/200),r=Math.max(4,ww/65);
-  c.fill(cx-r,base,cx+r,base+Math.max(1,hh/420),tint(TEXT,ac,.42f));
+ private void finishUi(){
+  if(palette){prepareCommands();return;}
+  if(!notices.isEmpty())prepareToast();
+  if(focusView!=viewKey())keyboardHit=null;
+  for(Hit h:hits){
+   String key=viewKey()+":"+h.x+":"+h.y;
+   float ring=motion.fade("ring"+key,same(h,keyboardHit),UiMotion.QUICK);
+   float press=motion.fade("pressed"+key,pressing()&&same(h,pressed),UiMotion.QUICK);
+   int r=h.h<=46?h.h:20;
+   if(press>0)box(h.x+1,h.y+1,h.w-2,h.h-2,r,(TEXT&0xffffff)|Math.round(32*press)<<24);
+   if(ring>0){
+    var before=g.getComposite();g.setComposite(AlphaComposite.SrcOver.derive(ring));
+    stroke(3,BG);g.drawRoundRect(h.x-2,h.y-2,h.w+4,h.h+4,r,r);
+    stroke(1.6f,tint(TEXT,ac,.32f));g.drawRoundRect(h.x-2,h.y-2,h.w+4,h.h+4,r,r);
+    g.setComposite(before);
+   }
+  }
  }
-
+ private double tabCenter,tabGoal;
+ private void indicator(DrawContext c,long now){
+  tabCenter=motion.position("tab",(float)tabGoal,UiMotion.CHANGE);
+  int cx=x+(int)Math.round(tabCenter*ww/960.),base=y-Math.max(1,hh/200),r=Math.max(4,ww/65);
+  c.fill(cx-r,base,cx+r,base+Math.max(1,hh/420),(tint(TEXT,ac,.42f)&0xffffff)|Math.round(255*visibility)<<24);
+ }
 
  private void ghost(){
   finishUi();
@@ -2570,7 +2756,7 @@ public final class Menu extends Screen {
  }
  private static final int[] SECTIONS={6,3,1,2,0,5,7,4};
  private long sectionUntil,nextWheel;
- private int wheelX,wheelY,direction=1;
+ private int wheelX,wheelY;
  private double wheelAmount;
  private int section(){
   int id=selected==2?7:page;
@@ -2607,7 +2793,7 @@ public final class Menu extends Screen {
   if(palette){moveCommand((int)-Math.signum(v));return true;}
   pointer(a,b);
   if(carry!=0)return true;
-  if(pending!=null||lib==null||switching||painting||v==0)return true;
+  if(pending!=null||lib==null||closing||painting||v==0)return true;
   if(page==1&&studioModel&&mx>=10&&mx<201&&my>=100&&my<305){studioScroll.move(-v*48);return true;}
   if(sectionWheel(v))return true;
   if(selected>=0){choicesScroll.move(-v*72);return true;}
@@ -2631,24 +2817,18 @@ public final class Menu extends Screen {
   return page*100+10*(selected+1)+(page==5&&favoritePacks?1:0);
  }
  private int lastView=-1,renderInset;
- private long entered,leaving;
- private int lastSection;
- private boolean switching;
- private static float ease(float t){t=Math.clamp(t,0f,1f);return t*t*(3-2*t);}
- int light(long now){
-  if(switching)return Math.round(255*(1-ease((now-leaving)/80000000f)));
-  return Math.round(255*ease((now-entered)/165000000f));
- }
+ private float visibility,pageFade;
  private void transition(long now){
-  int next=viewKey();
-  if(lastView<0||screen==null){lastSection=section();lastView=next;entered=now;refresh=true;return;}
-  if(next==lastView){switching=false;return;}
-  if(!switching){direction=section()>=lastSection?1:-1;switching=true;leaving=now;}
-  if(now-leaving>=80000000L){
-   lastSection=section();lastView=next;switching=false;refresh=true;entered=now;
+  motion.frame(now,reducedMotion);
+  visibility=motion.fade("screen",!closing,UiMotion.PANEL);
+  if(lastView!=viewKey()){
+   if(lastView>=0&&pageFade==1)motion.reset("pageFade");
+   lastView=viewKey();refresh=true;
   }
+  pageFade=motion.fade("pageFade",true,UiMotion.CHANGE);
+  paletteAlpha=motion.fade("palette",palette,UiMotion.PANEL);
+  drawerAlpha=motion.fade("drawer",page==3&&details&&sourceList,UiMotion.PANEL);
  }
-
  public void render(DrawContext c,int a,int b,float delta){
   pointer(client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()));
   long now=System.nanoTime();
@@ -2657,36 +2837,44 @@ public final class Menu extends Screen {
    int side=mx<697?-1:mx>=910?1:0;
    if(side!=0){frameFirst=Math.clamp(frameFirst+side,0,Math.max(0,editingClip.order.length-5));edgeTime=now+170000000L;refresh=true;}
   }
-  transition(now);glide(now);
+  transition(now);
+  if(closing&&visibility==0){if(dirty)parkDrawing();client.setScreen(parent);return;}
+  if(!palette)glide(now);
+  if(pressUntil>0&&motion.time>=pressUntil){pressUntil=0;refresh=true;}
+  boolean overlayMoving=drawerAlpha!=(page==3&&details&&sourceList?1:0);
+  refresh|=overlayMoving;
+  motion.redraw=false;
   if(!palette&&page==1&&playback!=null&&playback.advance(now))refresh=true;
-  if(smooth&&(moving||turning||panning||slider!=0)&&(Math.round(smoothX)!=aimX||Math.round(smoothY)!=aimY))advanceDrag(false);
-  if(until>0&&now>=until){until=0;previousDraft=currentDraft=null;refresh=true;}
+  if(!reducedMotion&&smooth&&(moving||turning||panning||slider!=0)&&(Math.round(smoothX)!=aimX||Math.round(smoothY)!=aimY))advanceDrag(false);
+  advanceNotices();
   if(undoUntil>0&&System.currentTimeMillis()>undoUntil){undoUntil=0;refresh=true;}
   if(resetUntil>0&&System.currentTimeMillis()>resetUntil){resetUntil=0;refresh=true;}
   if(taps>0&&System.currentTimeMillis()>deadline){taps=0;refresh=true;}
-  if(!switching&&(refresh||(chroma&&page!=3&&now-last>50000000L))){
-   renderInset=inset();drawUi();Panel.upload(screen);if(entered==now)entered=System.nanoTime();refresh=false;last=now;
+  if((refresh||(chroma&&page!=3&&now-last>50000000L))){
+   renderInset=inset();drawUi();Panel.upload(screen);refresh=motion.redraw||overlayMoving;last=now;
   }
-  if(!switching&&!palette)animatePreview(now);
+  if(!palette&&paletteAlpha==0&&drawerAlpha==0)animatePreview(now);
   {
-   int light=light(now);
-   float fade=1-light/255f;
-   c.fill(0,0,width,height,BG);
-   dots.draw(c,width,height,client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()),TEXT,now,255);
+   int alpha=Math.round(255*visibility);
+   int light=Math.round(alpha*(.72f+.28f*pageFade));
+   c.fill(0,0,width,height,alpha<<24|(BG&0xffffff));
+   if(paletteAlpha<1)dots.draw(c,width,height,client.mouse.getScaledX(client.getWindow()),client.mouse.getScaledY(client.getWindow()),TEXT,now,Math.round(alpha*(1-paletteAlpha)));
    int top=hh/10,tw=screen.getWidth(),th=screen.getHeight(),header=th/11;
-   if(palette)c.fill(0,0,width,height,BG);
-   c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y-top,0f,0f,ww,top,tw,header,tw,th,0xffffffff);
-   float lift=direction*(switching?-1:1)*height*.025f*fade*fade;
    var matrix=c.getMatrices();matrix.pushMatrix();
-   matrix.translate(0,lift);
+   float scale=motion.reduced?1:.96f+.04f*visibility;
+   matrix.translate(width*(1-scale)/2,height*(1-scale)/2);matrix.scale(scale,scale);
+   c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y-top,0f,0f,ww,top,tw,header,tw,th,alpha<<24|0xffffff);
+   matrix.pushMatrix();
+   matrix.translate(0,motion.reduced?0:height*.012f*(1-pageFade));
    c.drawTexture(RenderPipelines.GUI_TEXTURED,Panel.ID,x,y,0f,(float)header,ww,hh,tw,th-header,tw,th,light<<24|0xffffff);
-   if(!palette&&pending==null)spin.draw(c,x-(int)Math.round(renderInset*ww/960.),y,ww,hh,now,light);
-   if(!palette&&selected==2&&pending==null&&!switching)skyView.draw(c,x,y,ww,hh,now,light);
+   if(paletteAlpha<1&&pending==null)spin.draw(c,x-(int)Math.round(renderInset*ww/960.),y,ww,hh,now,light);
+   if(paletteAlpha<1&&selected==2&&pending==null)skyView.draw(c,x,y,ww,hh,now,light);
    feedback(c,now);matrix.popMatrix();
    drawCarry(c);
-   if(!palette&&pending==null)indicator(c,now);
+   if(paletteAlpha<1&&pending==null)indicator(c,now);
    drawToast(c,now);
-   if(!palette&&page==6&&pending==null&&!switching)welcome.draw(c,x,y,ww,hh,now-welcomeStart,greeting,clock,TEXT,DIM);
+   if(paletteAlpha<1&&page==6&&pending==null&&alpha>0)welcome.draw(c,x,y,ww,hh,reducedMotion?5000000000L:now-welcomeStart,greeting,clock,TEXT,DIM,light);
+   drawCommands(c);matrix.popMatrix();
 
   }
  }
